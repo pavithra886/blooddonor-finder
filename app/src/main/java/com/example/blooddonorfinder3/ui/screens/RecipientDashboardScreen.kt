@@ -40,6 +40,8 @@ fun RecipientDashboardScreen(
     recipientPhone: String = "",
     recipientBloodGroup: String = "O+",
     recipientArea: String = "Chennai, Tamil Nadu",
+    recipientAge: Int = 0,
+    recipientGender: String = "",
     activeRequest: BloodRequest?,
     onFindDonorsClick: () -> Unit,
     onFindHospitalsClick: () -> Unit,
@@ -49,7 +51,7 @@ fun RecipientDashboardScreen(
     onSwitchRoleClick: () -> Unit = {},
     onTrackRequestClick: () -> Unit,
     onSettingsClick: () -> Unit,
-    onSaveProfile: ((name: String, phone: String, bloodGroup: String, area: String) -> Unit)? = null,
+    onSaveProfile: ((name: String, phone: String, bloodGroup: String, area: String, age: Int?, gender: String?) -> Unit)? = null,
     onNavigateBottom: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -66,8 +68,13 @@ fun RecipientDashboardScreen(
         var editPhone by remember(recipientPhone) { mutableStateOf(recipientPhone) }
         var editBloodGroup by remember(recipientBloodGroup) { mutableStateOf(recipientBloodGroup.ifBlank { "O+" }) }
         var editArea by remember(displayArea) { mutableStateOf(displayArea) }
+        var editAge by remember(recipientAge) { mutableStateOf(if (recipientAge > 0) recipientAge.toString() else "") }
+        var editGender by remember(recipientGender) { mutableStateOf(recipientGender.ifBlank { "Other" }) }
+        var ageError by remember { mutableStateOf<String?>(null) }
         var isGroupDropdownExpanded by remember { mutableStateOf(false) }
+        var isGenderDropdownExpanded by remember { mutableStateOf(false) }
         val bloodGroups = listOf("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-")
+        val genders = listOf("Male", "Female", "Other")
 
         AlertDialog(
             onDismissRequest = { showEditDialog = false },
@@ -149,16 +156,76 @@ fun RecipientDashboardScreen(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = editAge,
+                            onValueChange = {
+                                editAge = it.filter { ch -> ch.isDigit() }.take(3)
+                                ageError = null
+                            },
+                            label = { Text("Age") },
+                            isError = ageError != null,
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        ExposedDropdownMenuBox(
+                            expanded = isGenderDropdownExpanded,
+                            onExpandedChange = { isGenderDropdownExpanded = !isGenderDropdownExpanded },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            OutlinedTextField(
+                                value = editGender,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Gender") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isGenderDropdownExpanded) },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .menuAnchor()
+                            )
+                            ExposedDropdownMenu(
+                                expanded = isGenderDropdownExpanded,
+                                onDismissRequest = { isGenderDropdownExpanded = false }
+                            ) {
+                                genders.forEach { g ->
+                                    DropdownMenuItem(
+                                        text = { Text(g) },
+                                        onClick = {
+                                            editGender = g
+                                            isGenderDropdownExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (ageError != null) {
+                        Text(text = ageError!!, color = BloodRedPrimary, fontSize = 11.sp)
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        val parsedAge = editAge.trim().toIntOrNull()
+                        if (editAge.isNotBlank() && (parsedAge == null || parsedAge < 1 || parsedAge > 120)) {
+                            ageError = "Age must be between 1 and 120."
+                            return@Button
+                        }
                         onSaveProfile?.invoke(
                             editName.trim(),
                             editPhone.trim(),
                             editBloodGroup.trim(),
-                            editArea.trim()
+                            editArea.trim(),
+                            parsedAge,
+                            editGender
                         )
                         showEditDialog = false
                     },
@@ -266,18 +333,30 @@ fun RecipientDashboardScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Spacer(modifier = Modifier.height(3.dp))
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = Color(0xFFEFF6FF)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color(0xFFEFF6FF)
+                                ) {
+                                    Text(
+                                        text = "RECIPIENT",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF2563EB),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
                                 Text(
-                                    text = "RECIPIENT",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF2563EB),
+                                    text = "${if (recipientAge > 0) "$recipientAge yrs" else "Age: Not provided"} • ${recipientGender.ifBlank { "Not provided" }}",
+                                    fontSize = 11.sp,
+                                    color = NeutralMedium,
                                     maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

@@ -45,13 +45,29 @@ class UserController {
         $auth = AuthMiddleware::authenticate();
         $body = Validator::getJsonBody();
 
+        $v = Validator::make($body);
         if (!empty($body['blood_group'])) {
-            $v = Validator::make($body);
             $v->bloodGroup('blood_group');
-            if ($v->fails()) {
-                Response::error($v->getFirstError(), 422, $v->getErrors());
-            }
             $body['blood_group'] = strtoupper(trim((string)$body['blood_group']));
+        }
+        if (array_key_exists('age', $body) && $body['age'] !== null && $body['age'] !== '') {
+            $targetRole = $body['current_role'] ?? $auth['current_role'] ?? 'Recipient';
+            $minAge = ($targetRole === 'Donor') ? 18 : 1;
+            $maxAge = ($targetRole === 'Donor') ? 65 : 120;
+            $v->integer('age', $minAge, $maxAge, "Age must be between {$minAge} and {$maxAge}.");
+        }
+        if (!empty($body['gender'])) {
+            $v->in('gender', ['Male', 'Female', 'Other']);
+        }
+        if ($v->fails()) {
+            Response::error($v->getFirstError(), 422, $v->getErrors());
+        }
+
+        // Keep age and date_of_birth consistent without overwriting a manual age edit with stale DOB
+        if (!empty($body['date_of_birth'])) {
+            $body['date_of_birth'] = trim((string)$body['date_of_birth']);
+        } elseif (array_key_exists('age', $body) && $body['age'] !== null) {
+            $body['date_of_birth'] = null;
         }
 
         $this->userModel->update((int)$auth['id'], $body);
@@ -154,14 +170,17 @@ class UserController {
         $lng = isset($body['lng']) ? (float)$body['lng'] : null;
         $acc = isset($body['accuracy']) ? (float)$body['accuracy'] : null;
 
-        if ($lat === null || $lng === null || ($lat == 0.0 && $lng == 0.0)) {
+        if ($lat === null || $lng === null || ($lat == 0.0 && $lng == 0.0) || $lat < -90.0 || $lat > 90.0 || $lng < -180.0 || $lng > 180.0) {
             Response::error('Valid non-zero lat and lng coordinates are required', 400);
+        }
+        if ($acc !== null && $acc > 5000.0) {
+            Response::error('GPS accuracy is too low (> 5000 m). Please wait for a better GPS fix.', 422);
         }
 
         $db = Database::getConnection();
         require_once __DIR__ . '/../core/Geo.php';
 
-        // Server-side throttle: update if >= 15s elapsed, previous coords were missing/zero, or moved > 50m
+        // Server-side throttle: update if >= 10s elapsed, previous coords were missing/zero, or moved >= 25m
         $stmtCheck = $db->prepare('
             SELECT lat, lng, UNIX_TIMESTAMP(location_updated_at) as last_time
             FROM users WHERE id = :id LIMIT 1
@@ -176,11 +195,11 @@ class UserController {
         $missingPrev = ($prevLat == 0.0 && $prevLng == 0.0);
         $movedKm = $missingPrev ? 999.0 : Geo::distance($prevLat, $prevLng, $lat, $lng);
 
-        if ($missingPrev || ($now - $lastTime) >= 15 || $movedKm >= 0.05) {
+        if ($missingPrev || ($now - $lastTime) >= 10 || $movedKm >= 0.025) {
             // Update user table
             $stmtUpdate = $db->prepare('
                 UPDATE users 
-                SET lat = :lat, lng = :lng, location_accuracy = :acc, location_updated_at = NOW()
+                SET lat = :lat, lng = :lng, location_accuracy = :acc, is_online = 1, location_updated_at = NOW()
                 WHERE id = :id
             ');
             $stmtUpdate->execute([
@@ -204,7 +223,12 @@ class UserController {
         }
 
         $this->donorModel->syncFromUserId((int)$auth['id']);
-        Response::success('Location recorded successfully');
+        Response::success('Location recorded successfully', [
+            'lat' => $lat,
+            'lng' => $lng,
+            'accuracy' => $acc,
+            'location_updated_at' => date('Y-m-d H:i:s')
+        ]);
     }
 
     /**
@@ -215,7 +239,14 @@ class UserController {
         $body = Validator::getJsonBody();
         $available = !empty($body['is_available']);
 
-        $this->userModel->update((int)$auth['id'], ['is_available' => $available ? 1 : 0]);
+        $updateFields = ['is_available' => $available ? 1 : 0];
+        if ($available) {
+            $db = Database::getConnection();
+            $db->prepare('UPDATE users SET is_available = 1, is_online = 1, is_location_sharing_enabled = 1 WHERE id = :id')
+               ->execute(['id' => (int)$auth['id']]);
+        } else {
+            $this->userModel->update((int)$auth['id'], $updateFields);
+        }
         $this->donorModel->syncFromUserId((int)$auth['id']);
         Response::success('Availability status updated', ['is_available' => $available]);
     }

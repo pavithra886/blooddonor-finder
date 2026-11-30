@@ -24,6 +24,17 @@ class MainActivity : ComponentActivity() {
         try {
             org.maplibre.android.MapLibre.getInstance(this)
         } catch (_: Exception) {}
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                this,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1001)
+            }
+        }
+        val initialRoute = intent?.getStringExtra("navigate_to")
+        val initialDonorId = intent?.getIntExtra("donor_id", 0) ?: 0
         val lightBarColor = SurfaceBackground.toArgb()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(lightBarColor, lightBarColor),
@@ -39,7 +50,11 @@ class MainActivity : ComponentActivity() {
                     color = MaterialTheme.colorScheme.background
                 ) {
                     val appViewModel: AppViewModel = viewModel()
-                    AppNavGraph(viewModel = appViewModel)
+                    AppNavGraph(
+                        viewModel = appViewModel,
+                        initialNavRoute = initialRoute,
+                        initialFocusDonorId = initialDonorId
+                    )
                 }
             }
         }

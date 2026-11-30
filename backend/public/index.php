@@ -144,6 +144,7 @@ $router->post('/me/donations', [DonationController::class, 'create']);
 // ================= 10. Notifications (Screen 30) =================
 $router->get('/notifications', [NotificationController::class, 'list']);
 $router->post('/notifications/read-all', [NotificationController::class, 'markAllRead']);
+$router->post('/notifications/nearby-check', [NotificationController::class, 'checkNearbyDonors']);
 $router->post('/notifications/{id}/read', [NotificationController::class, 'markRead']);
 
 // ================= 11. Facilities, Areas & Compatibility (Screens 07, 15, 31) =================

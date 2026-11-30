@@ -23,7 +23,10 @@ data class Donor(
     val city: String = "",
     val availabilityStatus: String = "available",
     val locationUpdatedAt: String? = null,
-    val canContact: Boolean = true
+    val canContact: Boolean = true,
+    val accuracy: Double? = null,
+    val isLocationStale: Boolean = false,
+    val isLive: Boolean = false
 )
 
 enum class UrgencyLevel {

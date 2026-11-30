@@ -35,19 +35,23 @@ class GeofenceService {
         $bloodGroup = strtoupper(trim($req['blood_group']));
 
         // 2. Compute Haversine distance against registered available donors
-        $haversine = Geo::getHaversineSql($hospitalLat, $hospitalLng, 'd.latitude', 'd.longitude');
+        $effLat = "COALESCE(NULLIF(d.latitude, 0), NULLIF(u.lat, 0))";
+        $effLng = "COALESCE(NULLIF(d.longitude, 0), NULLIF(u.lng, 0))";
+        $haversine = Geo::getHaversineSql($hospitalLat, $hospitalLng, $effLat, $effLng);
 
         // 3. Query opted-in available donors from `donors` joined with `users`
         $sql = "
             SELECT
-                u.id, d.donor_id, d.full_name, d.phone_number as phone, d.blood_group,
-                d.latitude as lat, d.longitude as lng,
+                u.id, d.donor_id, d.full_name,
+                COALESCE(NULLIF(d.phone_number, ''), NULLIF(u.phone, '')) as phone,
+                d.blood_group,
+                {$effLat} as lat, {$effLng} as lng,
                 u.fcm_token, d.last_donation_date,
                 COALESCE(s.alert_radius_km, 5.0) as donor_alert_radius_km,
                 COALESCE(s.nearby_requests_alert, 1) as nearby_requests_alert,
                 COALESCE(s.urgent_alerts, 1) as urgent_alerts,
                 DATEDIFF(NOW(), COALESCE(d.last_donation_date, '2025-01-01')) as days_rested,
-                CASE WHEN d.latitude IS NOT NULL AND d.longitude IS NOT NULL THEN {$haversine} ELSE NULL END as distance_km
+                CASE WHEN {$effLat} IS NOT NULL AND {$effLng} IS NOT NULL THEN {$haversine} ELSE NULL END as distance_km
             FROM donors d
             INNER JOIN users u ON u.id = d.user_id
             LEFT JOIN donor_settings s ON s.user_id = u.id

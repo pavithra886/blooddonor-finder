@@ -161,32 +161,35 @@ class TrackingController {
             $stmtDLoc->execute(['id' => $donorId]);
             $dLoc = $stmtDLoc->fetch();
 
-            $donorLat = $dLoc ? (float)$dLoc['lat'] : 13.0827;
-            $donorLng = $dLoc ? (float)$dLoc['lng'] : 80.2707;
-            $acc = $dLoc && $dLoc['location_accuracy'] ? (float)$dLoc['location_accuracy'] : 10.0;
+            $donorLat = ($dLoc && !empty($dLoc['lat']) && (float)$dLoc['lat'] != 0.0) ? (float)$dLoc['lat'] : null;
+            $donorLng = ($dLoc && !empty($dLoc['lng']) && (float)$dLoc['lng'] != 0.0) ? (float)$dLoc['lng'] : null;
+            $acc = $dLoc && $dLoc['location_accuracy'] ? (float)$dLoc['location_accuracy'] : null;
 
             // Get recipient location
-            $recLat = 13.0827;
-            $recLng = 80.2707;
+            $recLat = null;
+            $recLng = null;
             if ($session['request_id']) {
                 $sReq = $this->db->prepare('SELECT lat, lng FROM blood_requests WHERE id = :id');
                 $sReq->execute(['id' => (int)$session['request_id']]);
                 $rRow = $sReq->fetch();
-                if ($rRow && !empty($rRow['lat'])) {
+                if ($rRow && !empty($rRow['lat']) && (float)$rRow['lat'] != 0.0) {
                     $recLat = (float)$rRow['lat'];
                     $recLng = (float)$rRow['lng'];
                 }
-            } else {
+            }
+            if ($recLat === null || $recLng === null) {
                 $sUser = $this->db->prepare('SELECT lat, lng FROM users WHERE id = :id');
                 $sUser->execute(['id' => (int)$session['recipient_id']]);
                 $uRow = $sUser->fetch();
-                if ($uRow && !empty($uRow['lat'])) {
+                if ($uRow && !empty($uRow['lat']) && (float)$uRow['lat'] != 0.0) {
                     $recLat = (float)$uRow['lat'];
                     $recLng = (float)$uRow['lng'];
                 }
             }
 
-            $distKm = Geo::haversine($recLat, $recLng, $donorLat, $donorLng);
+            $distKm = ($recLat !== null && $recLng !== null && $donorLat !== null && $donorLng !== null)
+                ? Geo::distance($recLat, $recLng, $donorLat, $donorLng)
+                : null;
 
             $stmtUp = $this->db->prepare('
                 UPDATE donor_tracking_sessions 
@@ -225,7 +228,7 @@ class TrackingController {
                 'status' => 'ACTIVE',
                 'donorLat' => $donorLat,
                 'donorLng' => $donorLng,
-                'distanceKm' => round($distKm, 2)
+                'distanceKm' => $distKm !== null ? round($distKm, 2) : null
             ]);
         } else {
             $this->db->prepare('UPDATE donor_tracking_sessions SET status = "REJECTED", updated_at = NOW() WHERE id = :id')
@@ -262,24 +265,32 @@ class TrackingController {
         $lng = floatval($body['longitude'] ?? $body['lng'] ?? 0.0);
         $acc = isset($body['accuracy']) ? floatval($body['accuracy']) : 10.0;
 
-        if ($lat < -90.0 || $lat > 90.0 || $lng < -180.0 || $lng > 180.0) {
-            Response::error('Invalid coordinates', 422);
+        if (($lat == 0.0 && $lng == 0.0) || $lat < -90.0 || $lat > 90.0 || $lng < -180.0 || $lng > 180.0) {
+            Response::error('Invalid GPS coordinates', 422);
         }
 
         $donorId = (int)$auth['id'];
 
-        // Update user's location
+        // Update user's location and log to location_logs + donors
         $this->db->prepare('
             UPDATE users SET 
                 lat = :lat, lng = :lng, location_accuracy = :acc, location_updated_at = NOW(), is_online = 1
             WHERE id = :uid
         ')->execute(['lat' => $lat, 'lng' => $lng, 'acc' => $acc, 'uid' => $donorId]);
 
+        $this->db->prepare('
+            INSERT INTO location_logs (user_id, lat, lng, accuracy, recorded_at)
+            VALUES (:uid, :lat, :lng, :acc, NOW())
+        ')->execute(['uid' => $donorId, 'lat' => $lat, 'lng' => $lng, 'acc' => $acc]);
+
+        require_once __DIR__ . '/../models/Donor.php';
+        (new Donor())->syncFromUserId($donorId);
+
         // Find active tracking sessions for this donor
         $stmtSessions = $this->db->prepare('
             SELECT s.id, s.recipient_id, s.request_id, 
-                   COALESCE(r.lat, u.lat, 13.0827) as rec_lat,
-                   COALESCE(r.lng, u.lng, 80.2707) as rec_lng
+                   COALESCE(NULLIF(r.lat, 0), NULLIF(u.lat, 0)) as rec_lat,
+                   COALESCE(NULLIF(r.lng, 0), NULLIF(u.lng, 0)) as rec_lng
             FROM donor_tracking_sessions s
             LEFT JOIN blood_requests r ON r.id = s.request_id
             LEFT JOIN users u ON u.id = s.recipient_id
@@ -289,7 +300,9 @@ class TrackingController {
         $activeSessions = $stmtSessions->fetchAll();
 
         foreach ($activeSessions as $s) {
-            $dist = Geo::haversine((float)$s['rec_lat'], (float)$s['rec_lng'], $lat, $lng);
+            $dist = (!empty($s['rec_lat']) && !empty($s['rec_lng']))
+                ? Geo::distance((float)$s['rec_lat'], (float)$s['rec_lng'], $lat, $lng)
+                : null;
             $this->db->prepare('
                 UPDATE donor_tracking_sessions 
                 SET donor_lat = :lat, donor_lng = :lng, donor_accuracy = :acc, distance_km = :dist, last_location_update = NOW()

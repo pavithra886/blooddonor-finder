@@ -43,6 +43,8 @@ fun DonorDashboardScreen(
     donorPhone: String = "",
     donorBloodGroup: String = "O+",
     donorArea: String = "Chennai, Tamil Nadu",
+    donorAge: Int = 0,
+    donorGender: String = "",
     isAvailable: Boolean,
     onToggleAvailable: (Boolean) -> Unit,
     acceptedRequest: BloodRequest?,
@@ -56,16 +58,43 @@ fun DonorDashboardScreen(
     onCheckEligibilityClick: () -> Unit,
     onRequestDetailsClick: () -> Unit,
     onSettingsClick: () -> Unit,
-    onSaveProfile: ((name: String, phone: String, bloodGroup: String, area: String) -> Unit)? = null,
+    onSaveProfile: ((name: String, phone: String, bloodGroup: String, area: String, age: Int?, gender: String?) -> Unit)? = null,
+    onLocationPermissionGranted: () -> Unit = {},
     onNavigateBottom: (String) -> Unit
 ) {
     val context = LocalContext.current
     var showEditDialog by remember { mutableStateOf(false) }
 
-    val hasLocationPerm = ContextCompat.checkSelfPermission(
-        context,
-        Manifest.permission.ACCESS_FINE_LOCATION
-    ) == PackageManager.PERMISSION_GRANTED
+    var hasLocationPerm by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) { perms ->
+        val granted = perms[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            perms[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        hasLocationPerm = granted
+        if (granted) {
+            onLocationPermissionGranted()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (!hasLocationPerm) {
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        } else {
+            onLocationPermissionGranted()
+        }
+    }
 
     val isGeofenceLive = isAvailable && hasLocationPerm
     val displayArea = if (donorArea.isNotBlank() && !donorArea.contains("Bengaluru", ignoreCase = true)) donorArea else "Chennai, Tamil Nadu"
@@ -80,8 +109,13 @@ fun DonorDashboardScreen(
         var editPhone by remember(donorPhone) { mutableStateOf(donorPhone) }
         var editBloodGroup by remember(donorBloodGroup) { mutableStateOf(donorBloodGroup.ifBlank { "O+" }) }
         var editArea by remember(displayArea) { mutableStateOf(displayArea) }
+        var editAge by remember(donorAge) { mutableStateOf(if (donorAge > 0) donorAge.toString() else "") }
+        var editGender by remember(donorGender) { mutableStateOf(donorGender.ifBlank { "Other" }) }
+        var ageError by remember { mutableStateOf<String?>(null) }
         var isGroupDropdownExpanded by remember { mutableStateOf(false) }
+        var isGenderDropdownExpanded by remember { mutableStateOf(false) }
         val bloodGroups = listOf("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-")
+        val genders = listOf("Male", "Female", "Other")
 
         AlertDialog(
             onDismissRequest = { showEditDialog = false },
@@ -163,16 +197,76 @@ fun DonorDashboardScreen(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = editAge,
+                            onValueChange = {
+                                editAge = it.filter { ch -> ch.isDigit() }.take(3)
+                                ageError = null
+                            },
+                            label = { Text("Age (18-65)") },
+                            isError = ageError != null,
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        ExposedDropdownMenuBox(
+                            expanded = isGenderDropdownExpanded,
+                            onExpandedChange = { isGenderDropdownExpanded = !isGenderDropdownExpanded },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            OutlinedTextField(
+                                value = editGender,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Gender") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isGenderDropdownExpanded) },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .menuAnchor()
+                            )
+                            ExposedDropdownMenu(
+                                expanded = isGenderDropdownExpanded,
+                                onDismissRequest = { isGenderDropdownExpanded = false }
+                            ) {
+                                genders.forEach { g ->
+                                    DropdownMenuItem(
+                                        text = { Text(g) },
+                                        onClick = {
+                                            editGender = g
+                                            isGenderDropdownExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (ageError != null) {
+                        Text(text = ageError!!, color = BloodRedPrimary, fontSize = 11.sp)
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        val parsedAge = editAge.trim().toIntOrNull()
+                        if (editAge.isNotBlank() && (parsedAge == null || parsedAge < 18 || parsedAge > 65)) {
+                            ageError = "Donor age must be between 18 and 65."
+                            return@Button
+                        }
                         onSaveProfile?.invoke(
                             editName.trim(),
                             editPhone.trim(),
                             editBloodGroup.trim(),
-                            editArea.trim()
+                            editArea.trim(),
+                            parsedAge,
+                            editGender
                         )
                         showEditDialog = false
                     },
@@ -280,18 +374,30 @@ fun DonorDashboardScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Spacer(modifier = Modifier.height(3.dp))
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = BloodRedLight
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = BloodRedLight
+                                ) {
+                                    Text(
+                                        text = "DONOR",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = BloodRedPrimary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
                                 Text(
-                                    text = "DONOR",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = BloodRedPrimary,
+                                    text = "${if (donorAge > 0) "$donorAge yrs" else "Age: Not provided"} • ${donorGender.ifBlank { "Not provided" }}",
+                                    fontSize = 11.sp,
+                                    color = NeutralMedium,
                                     maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

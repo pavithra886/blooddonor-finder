@@ -29,6 +29,13 @@ class Geo {
     }
 
     /**
+     * Alias for distance() for callers expecting Geo::haversine().
+     */
+    public static function haversine(float $lat1, float $lon1, float $lat2, float $lon2): float {
+        return self::distance($lat1, $lon1, $lat2, $lon2);
+    }
+
+    /**
      * Computes bounding box (min_lat, max_lat, min_lng, max_lng) for fast index prefiltering.
      */
     public static function boundingBox(float $lat, float $lng, float $radiusKm): array {

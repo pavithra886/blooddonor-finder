@@ -59,6 +59,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _userRole = MutableStateFlow(tokenManager.getUserRole())
     val userRole: StateFlow<String> = _userRole.asStateFlow()
 
+    private val _userAge = MutableStateFlow(0)
+    val userAge: StateFlow<Int> = _userAge.asStateFlow()
+
+    private val _userGender = MutableStateFlow("")
+    val userGender: StateFlow<String> = _userGender.asStateFlow()
+
     // Host Server IP configuration
     private val _serverIp = MutableStateFlow(tokenManager.getServerIp())
     val serverIp: StateFlow<String> = _serverIp.asStateFlow()
@@ -135,6 +141,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _locationUpdatedAt = MutableStateFlow<Long?>(null)
     val locationUpdatedAt: StateFlow<Long?> = _locationUpdatedAt.asStateFlow()
 
+    private val _deviceAccuracy = MutableStateFlow(0f)
+    val deviceAccuracy: StateFlow<Float> = _deviceAccuracy.asStateFlow()
+
+    private var donorLocationJob: Job? = null
+
     // Donors list
     private val _donorsList = MutableStateFlow<List<Donor>>(emptyList())
     val donorsFlow: StateFlow<List<Donor>> = _donorsList.asStateFlow()
@@ -146,6 +157,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectDonorForProfile(donor: Donor?) {
         _selectedProfileDonor.value = donor
+    }
+
+    fun setSelectedDonorId(donorId: Int?) {
+        _selectedDonorId.value = donorId
     }
 
     // Matched Donors for Active Request
@@ -219,8 +234,41 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
         // Start background location sync worker if logged in
         if (tokenManager.isLoggedIn()) {
+            refreshUserProfile()
             LocationUpdateWorker.schedulePeriodic(application)
             geofenceManager.refreshGeofences()
+        }
+    }
+
+    /**
+     * Fetches the authenticated user's exact profile from MySQL (/me) so age, gender,
+     * phone, blood group, area, and availability are never stale.
+     */
+    fun refreshUserProfile() {
+        if (!tokenManager.isLoggedIn()) return
+        viewModelScope.launch {
+            try {
+                val res = api.getProfile()
+                val u = res.body()?.data
+                if (res.isSuccessful && res.body()?.success == true && u != null) {
+                    if (u.fullName.isNotBlank()) _userName.value = u.fullName
+                    _userPhone.value = u.phone?.trim().orEmpty()
+                    if (u.bloodGroup.isNotBlank()) _userBloodGroup.value = u.bloodGroup.trim().uppercase()
+                    if (u.areaName.isNotBlank()) _userArea.value = u.areaName
+                    if (u.currentRole.isNotBlank()) _userRole.value = u.currentRole
+                    _userAge.value = u.age
+                    _userGender.value = u.gender
+                    _isDonorAvailable.value = u.isAvailable
+                    tokenManager.updateProfile(
+                        name = u.fullName.takeIf { it.isNotBlank() },
+                        phone = u.phone?.trim(),
+                        role = u.currentRole.takeIf { it.isNotBlank() },
+                        bloodGroup = u.bloodGroup.takeIf { it.isNotBlank() }?.trim()?.uppercase(),
+                        area = u.areaName.takeIf { it.isNotBlank() }
+                    )
+                }
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -234,13 +282,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val loc: DeviceLocation = LocationHelper.getCurrentLocation(context)
             _isLocationLoading.value = false
 
-            if (!loc.isFallback && (loc.latitude != 0.0 || loc.longitude != 0.0)) {
+            if (!loc.isFallback && (loc.latitude != 0.0 || loc.longitude != 0.0) && loc.accuracy <= 5000f) {
                 _deviceLat.value = loc.latitude
                 _deviceLng.value = loc.longitude
                 _deviceAddress.value = loc.address
                 _deviceArea.value = loc.areaName
+                _deviceAccuracy.value = loc.accuracy
                 _locationUpdatedAt.value = loc.timestampMillis
                 _locationError.value = null
+
+                android.util.Log.d(
+                    "GPS_DEBUG",
+                    "Recipient: lat=${loc.latitude}, lng=${loc.longitude}, accuracy=${loc.accuracy}m, ts=${loc.timestampMillis}"
+                )
 
                 if (tokenManager.isLoggedIn()) {
                     try {
@@ -248,7 +302,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             com.example.blooddonorfinder3.data.remote.dto.LocationPayload(
                                 lat = loc.latitude,
                                 lng = loc.longitude,
-                                accuracy = loc.accuracy
+                                accuracy = loc.accuracy,
+                                timestamp = loc.timestampMillis
                             )
                         )
                     } catch (_: Exception) {
@@ -262,9 +317,60 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     loadRequestMatches(reqId)
                 }
             } else {
-                _locationError.value = loc.errorReason ?: "Unable to detect GPS location. Please enable Location services."
+                _locationError.value = if (!loc.isFallback && loc.accuracy > 5000f) {
+                    "GPS accuracy is too low (${loc.accuracy.toInt()} m). Move to an open area and retry."
+                } else {
+                    loc.errorReason ?: "Unable to detect GPS location. Please enable Location services."
+                }
             }
         }
+    }
+
+    /**
+     * Periodically pushes real-time donor GPS coordinates while the donor is available and sharing.
+     */
+    fun startDonorLocationSharing(context: Context) {
+        if (!_isDonorAvailable.value || !_userRole.value.equals("Donor", ignoreCase = true)) {
+            stopDonorLocationSharing()
+            return
+        }
+        if (donorLocationJob?.isActive == true) return
+        val appCtx = context.applicationContext
+        donorLocationJob = viewModelScope.launch {
+            while (isActive && _isDonorAvailable.value && _userRole.value.equals("Donor", ignoreCase = true)) {
+                val loc = LocationHelper.getCurrentLocation(appCtx)
+                if (!loc.isFallback && (loc.latitude != 0.0 || loc.longitude != 0.0) && loc.accuracy <= 5000f) {
+                    _deviceLat.value = loc.latitude
+                    _deviceLng.value = loc.longitude
+                    _deviceAccuracy.value = loc.accuracy
+                    _locationUpdatedAt.value = loc.timestampMillis
+                    if (tokenManager.isLoggedIn()) {
+                        try {
+                            api.updateLocation(
+                                LocationPayload(
+                                    lat = loc.latitude,
+                                    lng = loc.longitude,
+                                    accuracy = loc.accuracy,
+                                    timestamp = loc.timestampMillis
+                                )
+                            )
+                            donorRepo.updateTrackingDonorLocation(loc.latitude, loc.longitude, loc.accuracy)
+                            android.util.Log.d(
+                                "GPS_DEBUG",
+                                "Donor Live Push: lat=${loc.latitude}, lng=${loc.longitude}, accuracy=${loc.accuracy}m, ts=${loc.timestampMillis}"
+                            )
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+                delay(20_000L)
+            }
+        }
+    }
+
+    fun stopDonorLocationSharing() {
+        donorLocationJob?.cancel()
+        donorLocationJob = null
     }
 
     fun loadHomeFeed() {
@@ -405,12 +511,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             )) {
                 is Resource.Success -> {
                     val mapped = (res.data ?: emptyList()).map { d ->
-                        val liveHasDist = (targetLat != null && targetLng != null && d.lat != null && d.lng != null)
+                        val liveHasDist = (targetLat != null && targetLng != null && d.lat != null && d.lng != null && (d.lat != 0.0 || d.lng != 0.0))
                         val liveDistKm = if (liveHasDist) {
                             LocationHelper.calculateHaversineKm(targetLat!!, targetLng!!, d.lat!!, d.lng!!)
                         } else {
                             d.distanceKm
                         }
+                        val distMeters = (liveDistKm * 1000.0).toInt()
+                        android.util.Log.d(
+                            "GPS_DEBUG",
+                            "Recipient=(lat=$targetLat, lng=$targetLng, acc=${_deviceAccuracy.value}m, ts=${_locationUpdatedAt.value}) | " +
+                                "Donor(id=${d.id}, lat=${d.lat}, lng=${d.lng}, acc=${d.accuracy}, ts=${d.locationUpdatedAt}, stale=${d.isLocationStale}) | " +
+                                "Dist=${distMeters}m / ${"%.3f".format(liveDistKm)}km"
+                        )
                         Donor(
                             id = d.id,
                             name = d.name,
@@ -434,13 +547,42 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             city = d.city,
                             availabilityStatus = d.availabilityStatus,
                             locationUpdatedAt = d.locationUpdatedAt,
-                            canContact = d.canContact ?: d.phone.isNotBlank()
+                            canContact = d.canContact ?: d.phone.isNotBlank(),
+                            accuracy = d.accuracy,
+                            isLocationStale = d.isLocationStale,
+                            isLive = d.isLive
                         )
                     }
                     _donorsList.value = if (activeSort == "nearest") {
                         mapped.sortedBy { if (it.hasDistance) it.distanceKm else Double.MAX_VALUE }
                     } else {
                         mapped
+                    }
+
+                    if (targetLat != null && targetLng != null && _notificationsEnabled.value && tokenManager.isLoggedIn()) {
+                        try {
+                            val nRes = api.checkNearbyDonorNotifications(
+                                NearbyCheckRequest(
+                                    lat = targetLat,
+                                    lng = targetLng,
+                                    bloodGroup = bg,
+                                    radiusKm = rad
+                                )
+                            )
+                            val newNotifs = nRes.body()?.data?.newNotifications ?: emptyList()
+                            newNotifs.forEach { n ->
+                                com.example.blooddonorfinder3.geofence.GeofenceBroadcastReceiver.pushNearbyDonorNotification(
+                                    getApplication(),
+                                    n.title,
+                                    n.message,
+                                    n.donorId
+                                )
+                            }
+                            if (newNotifs.isNotEmpty()) {
+                                loadNotifications()
+                            }
+                        } catch (_: Exception) {
+                        }
                     }
                 }
                 is Resource.Error -> {
@@ -622,6 +764,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     res.data?.let { s ->
                         _trackingSession.value = s
                         _isTrackingActive.value = s.isLiveTrackingActive
+                        if (accept && _deviceLat.value != 0.0 && _deviceLng.value != 0.0) {
+                            donorRepo.updateTrackingDonorLocation(_deviceLat.value, _deviceLng.value, _deviceAccuracy.value)
+                        }
                     }
                     onSuccess()
                 }
@@ -921,6 +1066,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _userRole.value = newRole
             tokenManager.setUserRole(newRole)
+            if (!newRole.equals("Donor", ignoreCase = true)) {
+                stopDonorLocationSharing()
+            }
             authRepo.updateRole(newRole)
             onSuccess()
         }
@@ -1088,8 +1236,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleDonorAvailable(available: Boolean) {
         _isDonorAvailable.value = available
+        if (!available) {
+            stopDonorLocationSharing()
+        }
         viewModelScope.launch {
             donorRepo.setAvailability(available)
+            if (available) {
+                try {
+                    api.toggleLocationSharing(mapOf("enabled" to true))
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 
@@ -1104,11 +1261,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateProfile(name: String, group: String, area: String, phone: String) {
+    fun updateProfile(
+        name: String,
+        group: String,
+        area: String,
+        phone: String,
+        age: Int? = null,
+        gender: String? = null,
+        dateOfBirth: String? = null
+    ) {
         _userName.value = name
         _userBloodGroup.value = group
         _userArea.value = area
         _userPhone.value = phone
+        if (age != null && age > 0) _userAge.value = age
+        if (!gender.isNullOrBlank()) _userGender.value = gender
         tokenManager.updateProfile(name = name, phone = phone, bloodGroup = group, area = area)
 
         viewModelScope.launch {
@@ -1117,12 +1284,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     UpdateProfileRequest(
                         fullName = name.trim(),
                         phone = phone.trim().ifBlank { null },
-                        bloodGroup = group.trim(),
+                        bloodGroup = group.trim().ifBlank { null },
+                        age = age?.takeIf { it > 0 },
+                        dateOfBirth = dateOfBirth?.trim()?.ifBlank { null },
+                        gender = gender?.trim()?.ifBlank { null },
                         areaName = area.trim(),
                         currentRole = _userRole.value
                     )
                 )
                 if (res.isSuccessful && res.body()?.success == true) {
+                    res.body()?.data?.let { u ->
+                        _userAge.value = u.age
+                        _userGender.value = u.gender
+                        if (u.bloodGroup.isNotBlank()) _userBloodGroup.value = u.bloodGroup.trim().uppercase()
+                    }
                     _statusMessage.value = "Profile saved"
                     loadDonors()
                 } else {

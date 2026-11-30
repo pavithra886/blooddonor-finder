@@ -66,17 +66,61 @@ fun DonorMapViewScreen(
     val trackingSession by (viewModel?.trackingSession?.collectAsState() ?: remember { mutableStateOf(null) })
     val isTrackingActive by (viewModel?.isTrackingActive?.collectAsState() ?: remember { mutableStateOf(false) })
 
-    // Fixed recipient center coordinates from blood request or genuine device GPS
-    val recipientLat = if (activeRequest != null && activeRequest!!.lat != 0.0) activeRequest!!.lat else deviceLat
-    val recipientLng = if (activeRequest != null && activeRequest!!.lng != 0.0) activeRequest!!.lng else deviceLng
-    val recipientArea = activeRequest?.hospitalAddress?.takeIf { it.isNotBlank() }
+    // Use recipient's live GPS coordinates as the search center (fallback to request coords only if GPS not yet acquired)
+    val recipientLat = if (deviceLat != 0.0) deviceLat else (activeRequest?.lat ?: 0.0)
+    val recipientLng = if (deviceLng != 0.0) deviceLng else (activeRequest?.lng ?: 0.0)
+    val recipientArea = deviceArea.takeIf { it.isNotBlank() && it != "Locating..." }
+        ?: activeRequest?.hospitalAddress?.takeIf { it.isNotBlank() }
         ?: activeRequest?.hospitalName?.takeIf { it.isNotBlank() }
-        ?: deviceArea
+        ?: "Locating..."
 
     val effectiveReqId = activeRequestId ?: activeRequest?.id ?: "REQ_LIVE"
 
+    var hasLocationPermission by remember {
+        mutableStateOf(
+            com.example.blooddonorfinder3.location.LocationHelper.hasLocationPermission(context)
+        )
+    }
+
+    val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) { perms ->
+        val granted = perms[android.Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            perms[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        hasLocationPermission = granted
+        if (granted) {
+            viewModel?.fetchDeviceLocation(context)
+        }
+    }
+
     LaunchedEffect(Unit) {
-        viewModel?.fetchDeviceLocation(context)
+        if (!hasLocationPermission) {
+            permissionLauncher.launch(
+                arrayOf(
+                    android.Manifest.permission.ACCESS_FINE_LOCATION,
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        } else {
+            viewModel?.fetchDeviceLocation(context)
+        }
+    }
+
+    // Periodically refresh donor coordinates every 15s while map is visible
+    LaunchedEffect(recipientLat, recipientLng, activeRadiusKm, searchBloodGroup) {
+        while (true) {
+            kotlinx.coroutines.delay(15_000L)
+            if (viewModel != null) {
+                val reqBg = activeRequest?.bloodGroup ?: searchBloodGroup
+                viewModel.loadDonors(
+                    bloodGroup = reqBg,
+                    radiusKm = activeRadiusKm,
+                    lat = if (recipientLat != 0.0) recipientLat else null,
+                    lng = if (recipientLng != 0.0) recipientLng else null,
+                    sort = "nearest"
+                )
+            }
+        }
     }
 
     LaunchedEffect(effectiveReqId, searchBloodGroup, recipientLat, recipientLng) {
@@ -133,47 +177,179 @@ fun DonorMapViewScreen(
         ?: effectiveMapDonors.find { it.donorId == selectedDonorId }
         ?: effectiveMapDonors.firstOrNull()
 
-    // 10 km step radius increments
-    val radiusOptions = listOf(10f, 20f, 30f, 40f, 50f)
+    // 5 km, 10 km, 20 km, 30 km, 50 km radius increments
+    val radiusOptions = listOf(5f, 10f, 20f, 30f, 50f)
 
     // Genuine donor count from database
     val genuineDonorCount = effectiveMapDonors.size
+    var showAllDonorsSheet by remember { mutableStateOf(false) }
 
-    Scaffold(
-        bottomBar = {
-            AppBottomNavigationBar(
-                currentRoute = "quick_search",
-                onNavigate = onNavigateBottom
-            )
-        },
-        containerColor = SurfaceBackground
-    ) { padding ->
+    val matchingDomainDonor = remember(displayDonor, domainDonors) {
+        displayDonor?.let { d ->
+            domainDonors.find { it.id == "d${d.donorId}" || it.id == d.donorId.toString() }
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize().background(SurfaceBackground)) {
+        // 1. FULL-SCREEN MAPLIBRE MAP (Esri World Imagery default)
+        MapLibreMapView(
+            modifier = Modifier.fillMaxSize(),
+            recipientLat = recipientLat,
+            recipientLng = recipientLng,
+            recipientName = "${userName.ifEmpty { "Recipient" }} (You)",
+            recipientAddress = recipientArea,
+            radiusKm = activeRadiusKm.toDouble(),
+            donors = effectiveMapDonors,
+            donorList = emptyList(),
+            selectedDonorId = (displayDonor?.donorId ?: selectedDonorId)?.toString(),
+            liveTrackingActive = isTrackingActive,
+            liveTrackingDonorLat = trackingSession?.donorLat,
+            liveTrackingDonorLng = trackingSession?.donorLng,
+            liveTrackingDonorName = trackingSession?.donorName ?: displayDonor?.fullName,
+            onDonorClick = { tappedDonor ->
+                focusedDonor = tappedDonor
+            }
+        )
+
+        // 2. TOP FLOATING OVERLAY: Title, GPS Status, Nearby Count & Radius Controls
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 20.dp)
-                .verticalScroll(rememberScrollState())
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            AppScreenHeader(
-                title = "Live GPS Donor Tracking",
-                onBackClick = onBackClick
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Step 1: Fixed Recipient Location Center & GPS Card with Refresh Button
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = SurfaceCard,
-                border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF2563EB)),
+                color = Color(0xEBFFFFFF),
+                shadowElevation = 6.dp,
+                border = androidx.compose.foundation.BorderStroke(1.dp, BorderLight),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp)
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    IconButton(onClick = onBackClick, modifier = Modifier.size(34.dp)) {
+                        Icon(
+                            imageVector = Icons.Outlined.NearMe,
+                            contentDescription = "Back",
+                            tint = BloodRedPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f).padding(horizontal = 6.dp)) {
+                        Text(
+                            text = "Emergency / Nearby Donors",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = NeutralDark,
+                            maxLines = 1
+                        )
+                        val hasValidGps = recipientLat != 0.0 || recipientLng != 0.0
+                        Text(
+                            text = if (hasValidGps) {
+                                "${recipientArea.ifBlank { "GPS Active" }} • %.4f, %.4f".format(recipientLat, recipientLng)
+                            } else {
+                                "Acquiring GPS location..."
+                            },
+                            fontSize = 11.sp,
+                            color = if (hasValidGps) GreenSuccess else Color(0xFFD97706),
+                            maxLines = 1
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = BloodRedLight
+                    ) {
+                        Text(
+                            text = "$genuineDonorCount nearby",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = BloodRedPrimary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                    IconButton(
+                        onClick = {
+                            viewModel?.fetchDeviceLocation(context)
+                        },
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFEFF6FF))
+                    ) {
+                        if (isLocationLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = Color(0xFF2563EB)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Refresh Donor Locations",
+                                tint = Color(0xFF2563EB),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Floating Radius Selector Chips
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                radiusOptions.forEach { rad ->
+                    val isSelected = activeRadiusKm == rad
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSelected) BloodRedPrimary else Color(0xE6FFFFFF),
+                        shadowElevation = 3.dp,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (isSelected) BloodRedPrimary else BorderLight
+                        ),
+                        modifier = Modifier.clickable {
+                            viewModel?.setTrackingRadius(rad, recipientLat, recipientLng)
+                        }
+                    ) {
+                        Text(
+                            text = "${rad.toInt()} km",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSelected) Color.White else NeutralDark,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3. COMPACT BOTTOM PANEL (Donor Info / Nearest Donor / Empty State)
+        Surface(
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+            color = Color(0xF7FFFFFF),
+            shadowElevation = 10.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, BorderLight),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+        ) {
+            if (displayDonor != null) {
+                val isThisDonorTracking = trackingSession != null && trackingSession!!.donorId == displayDonor.donorId
+                val sessionStatus = if (isThisDonorTracking) trackingSession!!.status else "IDLE"
+                val ageText = matchingDomainDonor?.age?.takeIf { it > 0 }?.let { "$it yrs" } ?: "Age: Not provided"
+                val lastUpdateText = matchingDomainDonor?.locationUpdatedAt?.takeIf { it.isNotBlank() } ?: "Recently synced"
+                val isAvail = matchingDomainDonor?.isAvailable ?: true
+
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -181,550 +357,202 @@ fun DonorMapViewScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             Box(
+                                contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF2563EB)),
-                                contentAlignment = Alignment.Center
+                                    .background(if (isThisDonorTracking && isTrackingActive) GreenSuccess else BloodRedPrimary)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.MyLocation,
-                                    contentDescription = "Fixed Center",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
+                                Text(
+                                    text = displayDonor.fullName.take(2).uppercase(),
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    fontSize = 14.sp
                                 )
                             }
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "Fixed Center: ${userName.ifEmpty { "Recipient" }} (You)",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = NeutralDark
-                                    )
-                                }
                                 Text(
-                                    text = recipientArea.ifBlank { "Current GPS Location, Chennai" },
+                                    text = "${displayDonor.fullName} • $ageText",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    color = NeutralDark,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = "${com.example.blooddonorfinder3.location.LocationHelper.formatDistance(trackingSession?.distanceKm ?: displayDonor.distanceKm)} away • ${if (isAvail) "Available" else "Unavailable"}",
                                     fontSize = 12.sp,
+                                    color = GreenSuccess,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Last GPS: $lastUpdateText",
+                                    fontSize = 11.sp,
                                     color = NeutralMedium,
                                     maxLines = 1
                                 )
                             }
                         }
 
-                        // Refresh GPS button
-                        IconButton(
-                            onClick = {
-                                viewModel?.fetchDeviceLocation(context)
-                            },
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFEFF6FF))
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = BloodRedPrimary
                         ) {
-                            if (isLocationLoading) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                    color = Color(0xFF2563EB)
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Default.Refresh,
-                                    contentDescription = "Refresh GPS Location",
-                                    tint = Color(0xFF2563EB),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                            Text(
+                                text = displayDonor.bloodGroup,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Coordinates & Verified Status Badge
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFFF1F5F9)
+                        OutlinedButton(
+                            onClick = {
+                                com.example.blooddonorfinder3.utils.DonorContactUtils.openDialer(context, displayDonor.phone)
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1f).height(36.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.LocationOn,
-                                    contentDescription = null,
-                                    tint = Color(0xFF475569),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "GPS: %.4f° N, %.4f° E".format(recipientLat, recipientLng),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF334155)
-                                )
-                            }
+                            Icon(Icons.Outlined.Call, contentDescription = "Call", modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Call", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
 
-                        val hasValidGps = recipientLat > 0.0 && recipientLng > 0.0
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (hasValidGps) Color(0xFFECFDF5) else Color(0xFFFEF3C7)
+                        OutlinedButton(
+                            onClick = {
+                                com.example.blooddonorfinder3.utils.DonorContactUtils.openWhatsApp(context, displayDonor.phone)
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1f).height(36.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(if (hasValidGps) GreenSuccess else Color(0xFFD97706))
-                                )
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = if (hasValidGps) "Verified GPS Center" else "GPS Unavailable",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (hasValidGps) GreenSuccess else Color(0xFFD97706)
-                                )
-                            }
+                            Text("WhatsApp", fontSize = 11.sp, color = GreenSuccess, fontWeight = FontWeight.Bold)
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                matchingDomainDonor?.let { viewModel?.selectDonorForProfile(it) }
+                                onViewProfileClick()
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1f).height(36.dp)
+                        ) {
+                            Text("Details", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+
+                        Button(
+                            onClick = { showAllDonorsSheet = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = BloodRedPrimary),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1f).height(36.dp)
+                        ) {
+                            Text("All ($genuineDonorCount)", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
-                }
-            }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Step 2: Radius Selector in 10 km Steps (Clean, horizontally scrollable)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Search Radius (10 km steps):",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = NeutralDark
-                )
-                Text(
-                    text = "${activeRadiusKm.toInt()} km selected",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = BloodRedPrimary
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Horizontally scrollable row prevents cut-off on any screen size
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                radiusOptions.forEach { rad ->
-                    val isSelected = activeRadiusKm == rad
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) BloodRedPrimary else SurfaceCard,
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            if (isSelected) BloodRedPrimary else BorderLight
-                        ),
-                        modifier = Modifier
-                            .clickable {
-                                // Updates search radius without shifting the recipient's fixed center coordinates
-                                viewModel?.setTrackingRadius(rad, recipientLat, recipientLng)
-                            }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                            }
-                            Text(
-                                text = "${rad.toInt()} km",
-                                fontSize = 13.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else NeutralDark
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Genuine Geofence Donor Count & Blood Group Requirement Badge
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (genuineDonorCount == 0) "0 Donors in Geofence" else "$genuineDonorCount Donors in Geofence (${activeRadiusKm.toInt()} km)",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (genuineDonorCount == 0) NeutralMedium else Color(0xFF166534)
-                )
-
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = BloodRedLight
-                ) {
-                    Text(
-                        text = "Group: ${activeRequest?.bloodGroup ?: "B+"}",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = BloodRedPrimary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Interactive MapLibre Native Map with Carto Street & Esri Satellite Layers
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = SurfaceCard,
-                border = androidx.compose.foundation.BorderStroke(1.dp, BorderLight),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(320.dp)
-            ) {
-                MapLibreMapView(
-                    modifier = Modifier.fillMaxSize(),
-                    recipientLat = if (recipientLat != 0.0) recipientLat else 13.0827,
-                    recipientLng = if (recipientLng != 0.0) recipientLng else 80.2707,
-                    recipientName = "${userName.ifEmpty { "Recipient" }} (You)",
-                    recipientAddress = recipientArea,
-                    radiusKm = activeRadiusKm.toDouble(),
-                    donors = effectiveMapDonors,
-                    donorList = emptyList(),
-                    selectedDonorId = (displayDonor?.donorId ?: selectedDonorId)?.toString(),
-                    liveTrackingActive = isTrackingActive,
-                    liveTrackingDonorLat = trackingSession?.donorLat,
-                    liveTrackingDonorLng = trackingSession?.donorLng,
-                    liveTrackingDonorName = trackingSession?.donorName ?: displayDonor?.fullName,
-                    onDonorClick = { tappedDonor ->
-                        focusedDonor = tappedDonor
-                    }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Real Donor Details Card or Genuine 0 Donors in Geofence Empty State
-            if (displayDonor != null) {
-                val isSelected = displayDonor.donorId == selectedDonorId || displayDonor.status == "SELECTED"
-                val isThisDonorTracking = trackingSession != null && trackingSession!!.donorId == displayDonor.donorId
-                val sessionStatus = if (isThisDonorTracking) trackingSession!!.status else "IDLE"
-
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = SurfaceCard,
-                    border = androidx.compose.foundation.BorderStroke(
-                        if (isThisDonorTracking && isTrackingActive) 2.dp else 1.dp,
-                        if (isThisDonorTracking && isTrackingActive) GreenSuccess else BorderLight
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    if (isThisDonorTracking && (sessionStatus == "ACTIVE" || sessionStatus == "REQUESTED")) {
+                        Spacer(modifier = Modifier.height(6.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(46.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isThisDonorTracking && isTrackingActive) GreenSuccess else BloodRedPrimary)
-                                ) {
-                                    Text(
-                                        text = displayDonor.fullName.take(2).uppercase(),
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White,
-                                        fontSize = 16.sp
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = displayDonor.fullName,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
-                                        color = NeutralDark
-                                    )
-                                    Text(
-                                        text = "${displayDonor.areaName} • ${com.example.blooddonorfinder3.location.LocationHelper.formatDistance(displayDonor.distanceKm)} away (straight-line)",
-                                        fontSize = 12.sp,
-                                        color = NeutralMedium
-                                    )
-                                }
-                            }
-
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = BloodRedPrimary
-                            ) {
-                                Text(
-                                    text = displayDonor.bloodGroup,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Live Tracking Status Banner
-                        when (sessionStatus) {
-                            "REQUESTED" -> {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = Color(0xFFFEF3C7),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF59E0B)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(16.dp),
-                                            strokeWidth = 2.dp,
-                                            color = Color(0xFFD97706)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = "Tracking requested: Waiting for donor's permission to share GPS...",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = Color(0xFF92400E)
-                                        )
-                                    }
-                                }
-                            }
-                            "ACTIVE" -> {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = Color(0xFFECFDF5),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, GreenSuccess),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(modifier = Modifier.padding(10.dp)) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(8.dp)
-                                                        .clip(CircleShape)
-                                                        .background(GreenSuccess)
-                                                )
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text(
-                                                    text = "Live GPS Tracking Active",
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = GreenSuccess
-                                                )
-                                            }
-                                            Text(
-                                                text = "${"%.2f".format(trackingSession?.distanceKm ?: displayDonor.distanceKm)} km away",
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = GreenSuccess
-                                            )
-                                        }
-                                        if (trackingSession?.donorLat != null && trackingSession?.donorLng != null) {
-                                            Spacer(modifier = Modifier.height(4.dp))
-                                            Text(
-                                                text = "Donor GPS: %.4f, %.4f (Updating live)".format(
-                                                    trackingSession!!.donorLat,
-                                                    trackingSession!!.donorLng
-                                                ),
-                                                fontSize = 11.sp,
-                                                color = NeutralMedium
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            "REJECTED" -> {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = Color(0xFFFEE2E2),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = "Donor declined location sharing request.",
-                                        fontSize = 12.sp,
-                                        color = BloodRedPrimary,
-                                        modifier = Modifier.padding(10.dp)
-                                    )
-                                }
-                            }
-                            else -> {
-                                Text(
-                                    text = "Match Score: ${displayDonor.score}/100 • Available registered donor",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = GreenSuccess
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // Tracking & Action Controls
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // Dial Donor Phone
-                            OutlinedButton(
+                            Text(
+                                text = if (sessionStatus == "ACTIVE") "Live tracking active" else "Tracking request sent...",
+                                fontSize = 11.sp,
+                                color = GreenSuccess,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            TextButton(
                                 onClick = {
-                                    com.example.blooddonorfinder3.utils.DonorContactUtils.openDialer(context, displayDonor.phone)
+                                    viewModel?.stopDonorTracking(sessionId = trackingSession?.sessionId)
                                 },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f)
+                                contentPadding = PaddingValues(0.dp)
                             ) {
-                                Icon(Icons.Outlined.Call, contentDescription = "Call", modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Call", fontSize = 12.sp)
-                            }
-
-                            // WhatsApp Message
-                            OutlinedButton(
-                                onClick = {
-                                    com.example.blooddonorfinder3.utils.DonorContactUtils.openWhatsApp(context, displayDonor.phone)
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("WhatsApp", fontSize = 12.sp, color = GreenSuccess, fontWeight = FontWeight.Bold)
-                            }
-
-                            // Start or Stop Tracking Button
-                            if (isThisDonorTracking && (sessionStatus == "ACTIVE" || sessionStatus == "REQUESTED")) {
-                                Button(
-                                    onClick = {
-                                        viewModel?.stopDonorTracking(
-                                            sessionId = trackingSession?.sessionId,
-                                            onSuccess = {
-                                                trackingFeedbackMessage = "Tracking stopped."
-                                            }
-                                        )
-                                    },
-                                    colors = ButtonDefaults.buttonColors(containerColor = BloodRedPrimary),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1.3f)
-                                ) {
-                                    Icon(Icons.Outlined.Stop, contentDescription = "Stop", modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Stop Tracking", fontSize = 12.sp)
-                                }
-                            } else {
-                                Button(
-                                    onClick = {
-                                        viewModel?.requestDonorTracking(
-                                            donorId = displayDonor.donorId,
-                                            requestId = effectiveReqId,
-                                            onSuccess = { s ->
-                                                trackingFeedbackMessage = "Tracking request sent to ${displayDonor.fullName}"
-                                            },
-                                            onError = { err ->
-                                                trackingFeedbackMessage = err
-                                            }
-                                        )
-                                    },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1.3f)
-                                ) {
-                                    Icon(Icons.Outlined.GpsFixed, contentDescription = "Track", modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Track Location", fontSize = 12.sp)
-                                }
+                                Text("Stop Tracking", fontSize = 11.sp, color = BloodRedPrimary)
                             }
                         }
                     }
                 }
             } else {
-                // Genuine Empty State when 0 donors exist
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = SurfaceCard,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, BorderLight),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 10.dp)
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFF1F5F9)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.NearMe,
-                                contentDescription = null,
-                                tint = NeutralMedium,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "0 Donors in Geofence",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = NeutralDark
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "No matching registered donors found within ${activeRadiusKm.toInt()} km of your location.\nTry expanding your radius to 20 km, 30 km, 40 km, or 50 km above.",
-                            fontSize = 13.sp,
-                            color = NeutralMedium,
-                            textAlign = TextAlign.Center,
-                            lineHeight = 18.sp
-                        )
-                    }
+                    Text(
+                        text = "0 Compatible Donors in ${activeRadiusKm.toInt()} km Radius",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = NeutralDark
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Tap a larger radius above or refresh GPS to search nearby donors.",
+                        fontSize = 12.sp,
+                        color = NeutralMedium,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(24.dp))
+        if (showAllDonorsSheet) {
+            AlertDialog(
+                onDismissRequest = { showAllDonorsSheet = false },
+                title = { Text("Nearby Compatible Donors ($genuineDonorCount)", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+                text = {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        effectiveMapDonors.forEach { d ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFF8FAFC),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, BorderLight),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        focusedDonor = d
+                                        showAllDonorsSheet = false
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("${d.fullName} (${d.bloodGroup})", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(
+                                            text = "${com.example.blooddonorfinder3.location.LocationHelper.formatDistance(d.distanceKm)} away • ${d.areaName}",
+                                            fontSize = 11.sp,
+                                            color = NeutralMedium
+                                        )
+                                    }
+                                    Text("Focus", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = BloodRedPrimary)
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showAllDonorsSheet = false }) {
+                        Text("Close")
+                    }
+                }
+            )
         }
     }
 }

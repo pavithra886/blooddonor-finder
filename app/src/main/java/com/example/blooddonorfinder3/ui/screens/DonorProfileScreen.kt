@@ -1,4 +1,4 @@
-﻿package com.example.blooddonorfinder3.ui.screens
+package com.example.blooddonorfinder3.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -94,7 +94,7 @@ fun DonorProfileScreen(
                     Spacer(modifier = Modifier.height(2.dp))
 
                     Text(
-                        text = "${donor.age} years  •  ${donor.location}",
+                        text = "${if (donor.age > 0) "${donor.age} years" else "Age: Not provided"}  •  ${donor.location.ifBlank { "Not provided" }}",
                         fontSize = 14.sp,
                         color = NeutralMedium
                     )
@@ -206,8 +206,13 @@ fun DonorProfileScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = "Donation history", fontSize = 14.sp, color = NeutralMedium)
-                        Text(text = "3 self-reported", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = NeutralDark)
+                        Text(text = "Availability", fontSize = 14.sp, color = NeutralMedium)
+                        Text(
+                            text = if (donor.isAvailable) "Available" else "Unavailable",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (donor.isAvailable) GreenSuccess else NeutralMedium
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -218,8 +223,13 @@ fun DonorProfileScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(text = "Distance to hospital", fontSize = 14.sp, color = NeutralMedium)
-                        Text(text = "${donor.distanceKm} km", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = NeutralDark)
+                        Text(text = "Distance", fontSize = 14.sp, color = NeutralMedium)
+                        Text(
+                            text = if (donor.hasDistance) com.example.blooddonorfinder3.location.LocationHelper.formatDistance(donor.distanceKm) else "Not provided",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = NeutralDark
+                        )
                     }
                 }
             }

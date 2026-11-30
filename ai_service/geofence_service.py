@@ -34,25 +34,30 @@ class GeofenceService:
                 format_strings = ','.join(['%s'] * len(target_groups))
                 sql = f"""
                     SELECT 
-                        id, full_name, blood_group, lat, lng, area_name,
-                        is_available, is_online, is_demo, location_updated_at,
-                        COALESCE(DATEDIFF(NOW(), last_donation_date), 120) as days_rested
-                    FROM users
-                    WHERE `current_role` = 'Donor'
-                      AND is_location_sharing_enabled = 1
-                      AND lat IS NOT NULL 
-                      AND lng IS NOT NULL
-                      AND lat BETWEEN %s AND %s
-                      AND lng BETWEEN %s AND %s
-                      AND blood_group IN ({format_strings})
+                        d.user_id as id, d.full_name, d.blood_group,
+                        COALESCE(NULLIF(d.latitude, 0), NULLIF(u.lat, 0)) as lat,
+                        COALESCE(NULLIF(d.longitude, 0), NULLIF(u.lng, 0)) as lng,
+                        COALESCE(NULLIF(CONCAT_WS(', ', NULLIF(d.area, ''), NULLIF(d.city, '')), ''), u.area_name) as area_name,
+                        u.is_available, u.is_online, u.is_demo, u.location_updated_at,
+                        COALESCE(DATEDIFF(NOW(), COALESCE(d.last_donation_date, u.last_donation_date)), 120) as days_rested
+                    FROM donors d
+                    INNER JOIN users u ON u.id = d.user_id
+                    WHERE u.`current_role` = 'Donor'
+                      AND COALESCE(u.is_demo, 0) = 0
+                      AND u.is_location_sharing_enabled = 1
+                      AND COALESCE(NULLIF(d.latitude, 0), NULLIF(u.lat, 0)) IS NOT NULL
+                      AND COALESCE(NULLIF(d.longitude, 0), NULLIF(u.lng, 0)) IS NOT NULL
+                      AND COALESCE(NULLIF(d.latitude, 0), NULLIF(u.lat, 0)) BETWEEN %s AND %s
+                      AND COALESCE(NULLIF(d.longitude, 0), NULLIF(u.lng, 0)) BETWEEN %s AND %s
+                      AND d.blood_group IN ({format_strings})
                 """
                 params = [min_lat, max_lat, min_lng, max_lng] + target_groups
 
                 if only_available:
-                    sql += " AND is_available = 1"
+                    sql += " AND d.availability_status = 'available' AND u.is_available = 1"
 
                 if exclude_user_id:
-                    sql += " AND id != %s"
+                    sql += " AND d.user_id != %s"
                     params.append(exclude_user_id)
 
                 cur.execute(sql, params)

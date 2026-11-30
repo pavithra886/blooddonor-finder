@@ -200,6 +200,9 @@ interface ApiService {
     @POST("notifications/read-all")
     suspend fun markAllNotificationsRead(): Response<ApiResponse<Any>>
 
+    @POST("notifications/nearby-check")
+    suspend fun checkNearbyDonorNotifications(@Body payload: NearbyCheckRequest): Response<ApiResponse<NearbyCheckResponse>>
+
     // 8. AI Blood Assistant
     @POST("ai/chat")
     suspend fun askAiBloodGuide(@Body payload: AiChatMessagePayload): Response<ApiResponse<AiChatResponseDto>>

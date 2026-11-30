@@ -123,7 +123,7 @@ fun EmergencyFormScreen(
     // Focus / selected donor on map
     var focusedDonor by remember { mutableStateOf<Donor?>(null) }
 
-    // Reload donors around current GPS (or saved profile location) whenever group, radius, or position updates
+    // Reload donors around current GPS whenever group, radius, or position updates
     LaunchedEffect(selectedGroup, selectedRadiusKm, deviceLat, deviceLng) {
         viewModel.loadDonors(
             bloodGroup = selectedGroup,
@@ -131,8 +131,27 @@ fun EmergencyFormScreen(
             includeCompatible = true,
             hospitalLat = if (deviceLat != 0.0) deviceLat else null,
             hospitalLng = if (deviceLng != 0.0) deviceLng else null,
-            sort = "best"
+            sort = "nearest"
         )
+    }
+
+    // Periodically refresh nearby donor coordinates every 20s while Emergency map is open
+    LaunchedEffect(selectedGroup, selectedRadiusKm, hasLocationPermission) {
+        while (true) {
+            kotlinx.coroutines.delay(20_000L)
+            if (hasLocationPermission) {
+                viewModel.fetchDeviceLocation(context)
+            } else {
+                viewModel.loadDonors(
+                    bloodGroup = selectedGroup,
+                    radiusKm = selectedRadiusKm,
+                    includeCompatible = true,
+                    hospitalLat = if (deviceLat != 0.0) deviceLat else null,
+                    hospitalLng = if (deviceLng != 0.0) deviceLng else null,
+                    sort = "nearest"
+                )
+            }
+        }
     }
 
     fun refreshLocationAndDonors() {
@@ -630,20 +649,35 @@ fun EmergencyFormScreen(
                         maxLines = 1
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = GreenSuccessLight,
-                        modifier = Modifier.wrapContentWidth()
-                    ) {
-                        Text(
-                            text = "${donorsList.size} Donors in Geofence",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = GreenSuccess,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = GreenSuccessLight,
+                            modifier = Modifier.wrapContentWidth()
+                        ) {
+                            Text(
+                                text = "${donorsList.size} Donors",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = GreenSuccess,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                        Surface(
+                            onClick = onFindCompatibleClick,
+                            shape = RoundedCornerShape(8.dp),
+                            color = BloodRedPrimary
+                        ) {
+                            Text(
+                                text = "Full Screen",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
 
@@ -673,11 +707,87 @@ fun EmergencyFormScreen(
                 }
 
                 Text(
-                    text = "Map centered at your current GPS location. Red circle indicates the ${selectedRadiusKm.toInt()} KM search radius.",
+                    text = "Map centered at your current GPS location. ★ Green marker = nearest compatible donor. Red circle = ${selectedRadiusKm.toInt()} KM radius.",
                     fontSize = 11.sp,
                     color = NeutralMedium,
                     modifier = Modifier.padding(top = 4.dp)
                 )
+
+                // Donor info popup when a marker is tapped on the map
+                focusedDonor?.let { sel ->
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = SurfaceCard,
+                        border = BorderStroke(1.5.dp, GreenSuccess),
+                        shadowElevation = 3.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${sel.name} (${sel.bloodGroup})",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = NeutralDark
+                                )
+                                TextButton(onClick = { focusedDonor = null }, contentPadding = PaddingValues(0.dp)) {
+                                    Text("Close", fontSize = 12.sp, color = NeutralMedium)
+                                }
+                            }
+                            Text(
+                                text = "Age: ${if (sel.age > 0) "${sel.age} yrs" else "Not provided"} • ${if (sel.isAvailable) "Available" else "Unavailable"}",
+                                fontSize = 12.sp,
+                                color = NeutralMedium
+                            )
+                            Text(
+                                text = "Distance: ${if (sel.hasDistance) com.example.blooddonorfinder3.location.LocationHelper.formatDistance(sel.distanceKm) else "Not provided"} • Location: ${sel.location.ifBlank { "Not provided" }}",
+                                fontSize = 12.sp,
+                                color = NeutralMedium
+                            )
+                            if (!sel.locationUpdatedAt.isNullOrBlank()) {
+                                Text(
+                                    text = "Last location update: ${sel.locationUpdatedAt}",
+                                    fontSize = 11.sp,
+                                    color = NeutralMedium
+                                )
+                            }
+                            Text(
+                                text = "Phone: ${if (sel.canContact && sel.phone.isNotBlank()) sel.phone else "Not provided"}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = NeutralDark
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = { com.example.blooddonorfinder3.utils.DonorContactUtils.openDialer(context, sel.phone) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = BloodRedPrimary),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f).height(36.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                ) {
+                                    Text("Call Donor", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                }
+                                Button(
+                                    onClick = {
+                                        val msg = "Hello ${sel.name}, urgent blood donation request for $selectedGroup near my current location. Please let me know if you can donate."
+                                        com.example.blooddonorfinder3.utils.DonorContactUtils.openWhatsApp(context, sel.phone, msg)
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF25D366)),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.weight(1f).height(36.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                ) {
+                                    Text("WhatsApp", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // ================= 7. Direct Donor Contact Cards =================
@@ -712,7 +822,24 @@ fun EmergencyFormScreen(
                     }
                 }
 
-                if (donorsList.isEmpty()) {
+                if (isLoading || isLocationLoading) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(color = BloodRedPrimary, modifier = Modifier.size(28.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Finding nearest registered donors...",
+                                fontSize = 12.sp,
+                                color = NeutralMedium
+                            )
+                        }
+                    }
+                } else if (donorsList.isEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = Color(0xFFF8FAFC),
@@ -758,11 +885,14 @@ fun EmergencyFormScreen(
                         }
                     }
                 } else {
+                    val nearestDonorId = donorsList.filter { it.hasDistance }.minByOrNull { it.distanceKm }?.id
+                        ?: donorsList.firstOrNull()?.id
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         donorsList.forEach { donor ->
                             DonorContactCard(
                                 donor = donor,
                                 requestedGroup = selectedGroup,
+                                isNearest = (donor.id == nearestDonorId),
                                 onCallClick = {
                                     com.example.blooddonorfinder3.utils.DonorContactUtils.openDialer(context, donor.phone)
                                 },
@@ -922,6 +1052,7 @@ fun EmergencyFormScreen(
 private fun DonorContactCard(
     donor: Donor,
     requestedGroup: String,
+    isNearest: Boolean = false,
     onCallClick: () -> Unit,
     onWhatsAppClick: () -> Unit,
     onViewLocationClick: () -> Unit
@@ -959,27 +1090,42 @@ private fun DonorContactCard(
                     Spacer(modifier = Modifier.width(12.dp))
 
                     Column {
-                        Text(
-                            text = if (donor.age > 0) "${donor.name}, ${donor.age} yrs" else donor.name,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = NeutralDark
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = if (donor.age > 0) "${donor.name}, ${donor.age} yrs" else "${donor.name} (Age: Not provided)",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = NeutralDark
+                            )
+                            if (isNearest) {
+                                Surface(shape = RoundedCornerShape(6.dp), color = GreenSuccessLight) {
+                                    Text(
+                                        text = "★ NEAREST",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = GreenSuccess,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = if (donor.hasDistance) "%.1f KM from your location".format(donor.distanceKm) else "Distance unavailable",
+                                text = if (donor.hasDistance) {
+                                    "${com.example.blooddonorfinder3.location.LocationHelper.formatDistance(donor.distanceKm)} from your location"
+                                } else {
+                                    "Distance: Not provided"
+                                },
                                 fontSize = 12.sp,
                                 color = NeutralMedium
                             )
                         }
-                        if (donor.canContact && donor.phone.isNotBlank()) {
-                            Text(
-                                text = donor.phone,
-                                fontSize = 12.sp,
-                                color = NeutralDark,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
+                        Text(
+                            text = if (donor.canContact && donor.phone.isNotBlank()) donor.phone else "Phone: Not provided",
+                            fontSize = 12.sp,
+                            color = NeutralDark,
+                            fontWeight = FontWeight.Medium
+                        )
                     }
                 }
 

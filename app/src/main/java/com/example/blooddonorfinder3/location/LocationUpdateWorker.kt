@@ -45,20 +45,21 @@ class LocationUpdateWorker(
         }
 
         return try {
-            val fusedClient = LocationServices.getFusedLocationProviderClient(applicationContext)
-            val location = Tasks.await(fusedClient.lastLocation)
-
-            if (location != null) {
+            val loc = LocationHelper.getCurrentLocation(applicationContext)
+            if (!loc.isFallback && (loc.latitude != 0.0 || loc.longitude != 0.0) && loc.accuracy <= 5000f) {
                 val api = ApiClient.getApiService(applicationContext)
                 val payload = LocationPayload(
-                    lat = location.latitude,
-                    lng = location.longitude,
-                    accuracy = location.accuracy
+                    lat = loc.latitude,
+                    lng = loc.longitude,
+                    accuracy = loc.accuracy,
+                    timestamp = loc.timestampMillis
                 )
                 val response = api.updateLocation(payload)
                 if (response.isSuccessful) {
-                    Log.d(TAG, "Location heartbeat posted: ${location.latitude}, ${location.longitude}")
+                    Log.d(TAG, "Location heartbeat posted: ${loc.latitude}, ${loc.longitude}, acc=${loc.accuracy}m, ts=${loc.timestampMillis}")
                 }
+            } else {
+                Log.w(TAG, "Skipping invalid/low-accuracy GPS fix: fallback=${loc.isFallback}, acc=${loc.accuracy}")
             }
             Result.success()
         } catch (e: Exception) {

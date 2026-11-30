@@ -67,6 +67,7 @@ data class UpdateProfileRequest(
     val phone: String? = null,
     @SerializedName("blood_group") val bloodGroup: String? = null,
     val age: Int? = null,
+    @SerializedName("date_of_birth") val dateOfBirth: String? = null,
     val gender: String? = null,
     @SerializedName("area_name") val areaName: String? = null,
     @SerializedName("current_role") val currentRole: String? = null
@@ -116,7 +117,10 @@ data class DonorDto(
     val city: String = "",
     @SerializedName("availability_status") val availabilityStatus: String = "available",
     val locationUpdatedAt: String? = null,
-    val canContact: Boolean? = null
+    val canContact: Boolean? = null,
+    val accuracy: Double? = null,
+    val isLocationStale: Boolean = false,
+    val isLive: Boolean = false
 )
 
 data class DonorSearchResponse(
@@ -331,7 +335,32 @@ data class NotificationListResponse(
 data class LocationPayload(
     val lat: Double,
     val lng: Double,
-    val accuracy: Float? = null
+    val accuracy: Float? = null,
+    val timestamp: Long = System.currentTimeMillis()
+)
+
+data class NearbyCheckRequest(
+    val lat: Double,
+    val lng: Double,
+    @SerializedName("blood_group") val bloodGroup: String,
+    @SerializedName("radius_km") val radiusKm: Float = 10f
+)
+
+data class NearbyDonorNotificationDto(
+    val id: String,
+    @SerializedName("donor_id") val donorId: Int,
+    @SerializedName("donor_name") val donorName: String,
+    @SerializedName("blood_group") val bloodGroup: String,
+    @SerializedName("distance_km") val distanceKm: Double,
+    val tier: String,
+    val title: String,
+    val message: String,
+    @SerializedName("action_route") val actionRoute: String? = null
+)
+
+data class NearbyCheckResponse(
+    @SerializedName("nearby_count") val nearbyCount: Int = 0,
+    @SerializedName("new_notifications") val newNotifications: List<NearbyDonorNotificationDto> = emptyList()
 )
 
 // AI Blood Guide Assistant DTOs

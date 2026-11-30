@@ -1,4 +1,4 @@
-﻿package com.example.blooddonorfinder3.ui.screens
+package com.example.blooddonorfinder3.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -99,7 +99,7 @@ fun ContactDonorSheetScreen(
                                         color = NeutralDark
                                     )
                                     Text(
-                                        text = "${donor.bloodGroup}  •  ${donor.distanceKm} km  •  available now",
+                                        text = "${donor.bloodGroup}  •  ${if (donor.hasDistance) com.example.blooddonorfinder3.location.LocationHelper.formatDistance(donor.distanceKm) else "Distance unavailable"}  •  ${if (donor.isAvailable) "available now" else "unavailable"}",
                                         fontSize = 12.sp,
                                         color = NeutralMedium
                                     )
@@ -110,7 +110,11 @@ fun ContactDonorSheetScreen(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         Text(
-                            text = "Coordinate for #BL1042 at Manipal Hospital. ${donor.name.split(" ").first()} has opted to share his contact details.",
+                            text = if (donor.canContact && donor.phone.isNotBlank()) {
+                                "${donor.name.split(" ").first()} has opted to share contact details for blood donation coordination."
+                            } else {
+                                "This donor's phone number is not provided or hidden."
+                            },
                             fontSize = 14.sp,
                             color = NeutralMedium,
                             lineHeight = 20.sp
@@ -120,7 +124,7 @@ fun ContactDonorSheetScreen(
 
                         // Action 1: Call
                         PrimaryButton(
-                            text = "Call ${donor.phone}",
+                            text = if (donor.canContact && donor.phone.isNotBlank()) "Call ${donor.phone}" else "Phone Not Provided",
                             icon = Icons.Outlined.Phone,
                             onClick = onCallClick
                         )

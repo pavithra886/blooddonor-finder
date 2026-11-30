@@ -32,14 +32,16 @@ class LocationService:
         accuracy: Optional[float] = None,
         is_available: bool = True
     ) -> bool:
-        if not validate_coordinates(latitude, longitude):
+        if not validate_coordinates(latitude, longitude) or (latitude == 0.0 and longitude == 0.0):
             raise ValueError(f"Invalid GPS coordinates: {latitude}, {longitude}")
+        if accuracy is not None and accuracy > 5000.0:
+            raise ValueError(f"GPS accuracy too low ({accuracy} m)")
 
         conn = get_db_connection()
         try:
             with conn.cursor() as cur:
                 # Check user exists and location sharing consent
-                cur.execute("SELECT id, is_location_sharing_enabled, current_role FROM users WHERE id = %s", (user_id,))
+                cur.execute("SELECT id, is_location_sharing_enabled, `current_role` FROM users WHERE id = %s", (user_id,))
                 user = cur.fetchone()
                 if not user:
                     return False
@@ -60,6 +62,15 @@ class LocationService:
                     WHERE id = %s
                 """
                 cur.execute(sql, (latitude, longitude, accuracy, int(is_available), user_id))
+                cur.execute(
+                    "INSERT INTO location_logs (user_id, lat, lng, accuracy, recorded_at) VALUES (%s, %s, %s, %s, NOW())",
+                    (user_id, latitude, longitude, accuracy),
+                )
+                if user.get("current_role") == "Donor":
+                    cur.execute(
+                        "UPDATE donors SET latitude = %s, longitude = %s, availability_status = %s WHERE user_id = %s",
+                        (latitude, longitude, "available" if is_available else "unavailable", user_id),
+                    )
                 return True
         finally:
             conn.close()

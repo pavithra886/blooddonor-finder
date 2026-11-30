@@ -18,8 +18,20 @@ import com.example.blooddonorfinder3.viewmodel.AppViewModel
 @Composable
 fun AppNavGraph(
     viewModel: AppViewModel,
-    navController: NavHostController = rememberNavController()
+    navController: NavHostController = rememberNavController(),
+    initialNavRoute: String? = null,
+    initialFocusDonorId: Int = 0
 ) {
+    LaunchedEffect(initialNavRoute, initialFocusDonorId) {
+        if (initialNavRoute == "donor_map_view" && viewModel.authRepo.isLoggedIn()) {
+            if (initialFocusDonorId > 0) {
+                viewModel.setSelectedDonorId(initialFocusDonorId)
+            }
+            navController.navigate(ScreenRoutes.DONOR_MAP_VIEW) {
+                launchSingleTop = true
+            }
+        }
+    }
     val userName by viewModel.userName.collectAsState()
     val userPhone by viewModel.userPhone.collectAsState()
     val userBloodGroup by viewModel.userBloodGroup.collectAsState()
@@ -530,9 +542,15 @@ fun AppNavGraph(
             } else {
                 val emergencyReqs by viewModel.donorEmergencyRequests.collectAsState()
                 val normalReqs by viewModel.donorNormalRequests.collectAsState()
+                val userAge by viewModel.userAge.collectAsState()
+                val userGender by viewModel.userGender.collectAsState()
+                val ctx = androidx.compose.ui.platform.LocalContext.current
 
                 LaunchedEffect(Unit) {
+                    viewModel.refreshUserProfile()
                     viewModel.loadDonorDashboardRequests()
+                    viewModel.fetchDeviceLocation(ctx)
+                    viewModel.startDonorLocationSharing(ctx)
                 }
 
                 DonorDashboardScreen(
@@ -540,8 +558,17 @@ fun AppNavGraph(
                     donorPhone = userPhone,
                     donorBloodGroup = userBloodGroup,
                     donorArea = userArea,
+                    donorAge = userAge,
+                    donorGender = userGender,
                     isAvailable = isDonorAvailable,
-                    onToggleAvailable = { viewModel.toggleDonorAvailable(it) },
+                    onLocationPermissionGranted = {
+                        viewModel.fetchDeviceLocation(ctx)
+                        viewModel.startDonorLocationSharing(ctx)
+                    },
+                    onToggleAvailable = { available ->
+                        viewModel.toggleDonorAvailable(available)
+                        if (available) viewModel.startDonorLocationSharing(ctx)
+                    },
                     acceptedRequest = activeRequest,
                     emergencyRequests = emergencyReqs,
                     normalRequests = normalReqs,
@@ -568,8 +595,8 @@ fun AppNavGraph(
                             launchSingleTop = true
                         }
                     },
-                    onSaveProfile = { name, phone, bloodGroup, area ->
-                        viewModel.updateProfile(name, bloodGroup, area, phone)
+                    onSaveProfile = { name, phone, bloodGroup, area, age, gender ->
+                        viewModel.updateProfile(name, bloodGroup, area, phone, age, gender)
                     },
                     onNavigateBottom = { route -> navController.navigate(route) }
                 )
@@ -586,11 +613,20 @@ fun AppNavGraph(
                     }
                 }
             } else {
+                val userAge by viewModel.userAge.collectAsState()
+                val userGender by viewModel.userGender.collectAsState()
+
+                LaunchedEffect(Unit) {
+                    viewModel.refreshUserProfile()
+                }
+
                 RecipientDashboardScreen(
                     recipientName = userName,
                     recipientPhone = userPhone,
                     recipientBloodGroup = userBloodGroup,
                     recipientArea = userArea,
+                    recipientAge = userAge,
+                    recipientGender = userGender,
                     activeRequest = activeRequest,
                     onFindDonorsClick = { navController.navigate(ScreenRoutes.QUICK_SEARCH) },
                     onFindHospitalsClick = { navController.navigate(ScreenRoutes.QUICK_SEARCH) },
@@ -610,8 +646,8 @@ fun AppNavGraph(
                             launchSingleTop = true
                         }
                     },
-                    onSaveProfile = { name, phone, bloodGroup, area ->
-                        viewModel.updateProfile(name, bloodGroup, area, phone)
+                    onSaveProfile = { name, phone, bloodGroup, area, age, gender ->
+                        viewModel.updateProfile(name, bloodGroup, area, phone, age, gender)
                     },
                     onNavigateBottom = { route -> navController.navigate(route) }
                 )

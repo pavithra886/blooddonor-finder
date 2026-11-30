@@ -23,6 +23,12 @@ class User {
         ');
         $stmt->execute(['id' => $id]);
         $row = $stmt->fetch();
+        if ($row && !empty($row['date_of_birth'])) {
+            try {
+                $row['age'] = (new DateTime($row['date_of_birth']))->diff(new DateTime('today'))->y;
+            } catch (\Throwable $t) {
+            }
+        }
         return $row ?: null;
     }
 

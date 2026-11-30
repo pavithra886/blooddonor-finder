@@ -617,9 +617,10 @@ private fun updateMapOverlays(
     onDonorSelected: (Donor) -> Unit
 ) {
     map.clear()
+    val hasValidCenter = (center.latitude != 0.0 || center.longitude != 0.0)
 
     // 1. Draw circular search geofence polygon around fixed recipient center
-    if (radiusKm > 0.0) {
+    if (hasValidCenter && radiusKm > 0.0) {
         val circlePoints = generateCirclePoints(center.latitude, center.longitude, radiusKm)
         val polygonOptions = PolygonOptions()
             .addAll(circlePoints)
@@ -629,71 +630,111 @@ private fun updateMapOverlays(
     }
 
     val iconFactory = IconFactory.getInstance(context)
+    val matchedMarkerMap = HashMap<Long, MatchedDonorDto>()
+    val domainMarkerMap = HashMap<Long, Donor>()
 
     // 2. Fixed Recipient Marker (Blue Pin at actual recipient GPS position)
-    val recipientBitmap = createPinBitmap(
-        bgColor = android.graphics.Color.rgb(37, 99, 235),
-        label = "YOU",
-        badge = "📍"
-    )
-    val recipientIcon = iconFactory.fromBitmap(recipientBitmap)
-    map.addMarker(
-        MarkerOptions()
-            .position(center)
-            .title(recipientName)
-            .snippet(recipientAddress ?: "Fixed Recipient Center Point")
-            .icon(recipientIcon)
-    )
+    if (hasValidCenter) {
+        val recipientBitmap = createPinBitmap(
+            bgColor = android.graphics.Color.rgb(37, 99, 235),
+            label = "YOU",
+            badge = "📍"
+        )
+        val recipientIcon = iconFactory.fromBitmap(recipientBitmap)
+        map.addMarker(
+            MarkerOptions()
+                .position(center)
+                .title(recipientName)
+                .snippet(recipientAddress ?: "Your Current GPS Location")
+                .icon(recipientIcon)
+        )
+    }
 
     // 3. Genuine Matched Donor Markers from backend
-    donors.filter { it.lat > 0.0 && it.lng > 0.0 }.forEach { donor ->
+    val validMatched = donors.filter { it.lat != 0.0 || it.lng != 0.0 }
+    val nearestMatchedId = validMatched.minByOrNull { it.distanceKm }?.donorId
+
+    validMatched.forEach { donor ->
         val isSelected = (selectedDonorId != null && selectedDonorId == donor.donorId.toString()) || donor.status == "SELECTED"
+        val isNearest = (donor.donorId == nearestMatchedId)
         val isAccepted = donor.status == "ACCEPTED"
         val pinColor = when {
             isSelected -> android.graphics.Color.rgb(37, 99, 235) // Blue for selected
+            isNearest -> android.graphics.Color.rgb(16, 185, 129) // Emerald green for nearest compatible donor
             isAccepted -> android.graphics.Color.rgb(22, 163, 74) // Green for accepted
-            else -> android.graphics.Color.rgb(234, 88, 12) // Orange for available
+            else -> android.graphics.Color.rgb(234, 88, 12) // Orange for other compatible donors
         }
+
+        val badgeText = when {
+            donor.isDemo -> "DEMO"
+            isNearest -> "★"
+            else -> null
+        }
+        val distLabel = com.example.blooddonorfinder3.location.LocationHelper.formatDistance(donor.distanceKm)
+        val nearestTag = if (isNearest) "★ Nearest • " else ""
 
         val pinBmp = createPinBitmap(
             bgColor = pinColor,
             label = donor.bloodGroup,
-            badge = if (donor.isDemo) "DEMO" else null
+            badge = badgeText
         )
-        map.addMarker(
+        val marker = map.addMarker(
             MarkerOptions()
                 .position(LatLng(donor.lat, donor.lng))
                 .title("${donor.fullName} (${donor.bloodGroup})")
-                .snippet("${donor.areaName} • ${"%.1f".format(donor.distanceKm)} km away")
+                .snippet("${nearestTag}${donor.areaName} • $distLabel away")
                 .icon(iconFactory.fromBitmap(pinBmp))
         )
+        matchedMarkerMap[marker.id] = donor
     }
 
-    // 4. Domain Donor Markers (if donors list is empty)
-    if (donors.isEmpty()) {
-        donorList.filter { (it.lat ?: 0.0) > 0.0 && (it.lng ?: 0.0) > 0.0 }.forEach { d ->
-            val dLat = d.lat!!
-            val dLng = d.lng!!
-            val isSelected = selectedDonorId == d.id
-            val pinColor = if (isSelected) {
-                android.graphics.Color.rgb(37, 99, 235)
-            } else {
-                android.graphics.Color.rgb(220, 38, 38)
-            }
+    // 4. Domain Donor Markers (if MatchedDonorDto list is empty)
+    val validDomain = if (donors.isEmpty()) {
+        donorList.filter { (it.lat ?: 0.0) != 0.0 || (it.lng ?: 0.0) != 0.0 }
+    } else {
+        emptyList()
+    }
+    val nearestDomainId = validDomain.filter { it.hasDistance }.minByOrNull { it.distanceKm }?.id
+        ?: validDomain.firstOrNull()?.id
 
-            val pinBmp = createPinBitmap(
-                bgColor = pinColor,
-                label = d.bloodGroup,
-                badge = "🩸"
-            )
-            map.addMarker(
-                MarkerOptions()
-                    .position(LatLng(dLat, dLng))
-                    .title("${d.name} (${d.bloodGroup})")
-                    .snippet("${d.location} • ${"%.1f".format(d.distanceKm)} km away")
-                    .icon(iconFactory.fromBitmap(pinBmp))
-            )
+    validDomain.forEach { d ->
+        val dLat = d.lat!!
+        val dLng = d.lng!!
+        val isSelected = selectedDonorId == d.id
+        val isNearest = (d.id == nearestDomainId)
+        val pinColor = when {
+            isSelected -> android.graphics.Color.rgb(37, 99, 235)
+            isNearest -> android.graphics.Color.rgb(16, 185, 129) // Emerald green for nearest donor
+            else -> android.graphics.Color.rgb(220, 38, 38)
         }
+
+        val distLabel = if (d.hasDistance) {
+            "${com.example.blooddonorfinder3.location.LocationHelper.formatDistance(d.distanceKm)} away"
+        } else {
+            "Distance unavailable"
+        }
+        val availText = if (d.isAvailable) "Available" else "Unavailable"
+        val nearestTag = if (isNearest) "★ Nearest • " else ""
+
+        val pinBmp = createPinBitmap(
+            bgColor = pinColor,
+            label = d.bloodGroup,
+            badge = if (isNearest) "★" else "🩸"
+        )
+        val marker = map.addMarker(
+            MarkerOptions()
+                .position(LatLng(dLat, dLng))
+                .title("${d.name} (${d.bloodGroup})")
+                .snippet("${nearestTag}$availText • $distLabel")
+                .icon(iconFactory.fromBitmap(pinBmp))
+        )
+        domainMarkerMap[marker.id] = d
+    }
+
+    map.setOnMarkerClickListener { marker ->
+        matchedMarkerMap[marker.id]?.let { onDonorClick(it) }
+        domainMarkerMap[marker.id]?.let { onDonorSelected(it) }
+        false
     }
 
     // 5. Consented Live Moving Donor GPS Marker
@@ -713,9 +754,16 @@ private fun updateMapOverlays(
     }
 
     // Camera framing: focus specific donor if selected, else fit recipient + all matching donors without over-zooming
-    val validDonors = donors.filter { it.lat != 0.0 || it.lng != 0.0 }
+    val donorPoints: List<LatLng> = if (validMatched.isNotEmpty()) {
+        validMatched.map { LatLng(it.lat, it.lng) }
+    } else {
+        validDomain.map { LatLng(it.lat!!, it.lng!!) }
+    }
     val selectedMatch = selectedDonorId?.let { selId ->
-        validDonors.find { it.donorId.toString() == selId }
+        validMatched.find { it.donorId.toString() == selId }
+    }
+    val selectedDomain = selectedDonorId?.let { selId ->
+        validDomain.find { it.id == selId }
     }
 
     if (selectedMatch != null) {
@@ -724,9 +772,15 @@ private fun updateMapOverlays(
             .zoom(14.5)
             .build()
         map.animateCamera(CameraUpdateFactory.newCameraPosition(cameraPosition))
-    } else if (validDonors.isNotEmpty()) {
+    } else if (selectedDomain != null) {
+        val cameraPosition = CameraPosition.Builder()
+            .target(LatLng(selectedDomain.lat!!, selectedDomain.lng!!))
+            .zoom(14.5)
+            .build()
+        map.animateCamera(CameraUpdateFactory.newCameraPosition(cameraPosition))
+    } else if (hasValidCenter && donorPoints.isNotEmpty()) {
         val boundsBuilder = LatLngBounds.Builder().include(center)
-        validDonors.forEach { d -> boundsBuilder.include(LatLng(d.lat, d.lng)) }
+        donorPoints.forEach { pt -> boundsBuilder.include(pt) }
         val bounds = boundsBuilder.build()
         val span = kotlin.math.max(bounds.latitudeSpan, bounds.longitudeSpan)
         if (span < 0.002) {

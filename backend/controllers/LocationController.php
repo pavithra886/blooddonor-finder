@@ -24,8 +24,11 @@ class LocationController {
         $acc = isset($body['accuracy']) ? floatval($body['accuracy']) : null;
         $avail = isset($body['is_available']) ? (int)$body['is_available'] : 1;
 
-        if ($lat < -90.0 || $lat > 90.0 || $lng < -180.0 || $lng > 180.0) {
-            Response::error('Invalid coordinates', 422);
+        if (($lat == 0.0 && $lng == 0.0) || $lat < -90.0 || $lat > 90.0 || $lng < -180.0 || $lng > 180.0) {
+            Response::error('Invalid GPS coordinates', 422);
+        }
+        if ($acc !== null && $acc > 5000.0) {
+            Response::error('GPS accuracy is too low (> 5000 m)', 422);
         }
 
         $db = Database::getConnection();
@@ -46,6 +49,21 @@ class LocationController {
             'avail' => $avail,
             'uid' => (int)$auth['id']
         ]);
+
+        if ($stmt->rowCount() > 0) {
+            $stmtLog = $db->prepare('
+                INSERT INTO location_logs (user_id, lat, lng, accuracy, recorded_at)
+                VALUES (:uid, :lat, :lng, :acc, NOW())
+            ');
+            $stmtLog->execute([
+                'uid' => (int)$auth['id'],
+                'lat' => $lat,
+                'lng' => $lng,
+                'acc' => $acc
+            ]);
+            require_once __DIR__ . '/../models/Donor.php';
+            (new Donor())->syncFromUserId((int)$auth['id']);
+        }
 
         Response::success('Donor location updated successfully');
     }

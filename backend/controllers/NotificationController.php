@@ -47,5 +47,31 @@ class NotificationController {
         $this->model->markAsRead((int)$auth['id'], $id);
         Response::success('Notification marked as read');
     }
+
+    /**
+     * POST /notifications/nearby-check
+     */
+    public function checkNearbyDonors(): void {
+        $auth = AuthMiddleware::authenticate();
+        require_once __DIR__ . '/../core/Validator.php';
+        $body = Validator::getJsonBody();
+
+        $lat = isset($body['lat']) ? (float)$body['lat'] : 0.0;
+        $lng = isset($body['lng']) ? (float)$body['lng'] : 0.0;
+        if ($lat == 0.0 && $lng == 0.0) {
+            Response::error('Valid GPS lat and lng are required', 422);
+        }
+        $bloodGroup = strtoupper(trim((string)($body['blood_group'] ?? $auth['blood_group'] ?? 'O+')));
+        $radiusKm = isset($body['radius_km']) ? max(0.5, min(50.0, (float)$body['radius_km'])) : 10.0;
+
+        $result = $this->model->checkAndCreateNearbyDonorNotifications(
+            (int)$auth['id'],
+            $lat,
+            $lng,
+            $bloodGroup,
+            $radiusKm
+        );
+        Response::success('Nearby donor notifications checked', $result);
+    }
 }
 
