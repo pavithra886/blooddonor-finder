@@ -1,4 +1,4 @@
-package com.example.blooddonorfinder3.ui.screens
+﻿package com.example.blooddonorfinder3.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -28,7 +28,6 @@ fun CompatibilityChartScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             AppScreenHeader(
-                screenNumberPrefix = "15",
                 title = "Blood compatibility",
                 onBackClick = onBackClick
             )

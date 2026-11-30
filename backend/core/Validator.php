@@ -1,6 +1,7 @@
 <?php
 /**
  * Request Validator and Sanitizer
+ * Blood Donor Finder
  */
 
 class Validator {
@@ -21,39 +22,65 @@ class Validator {
             return $_POST ?: [];
         }
         $json = json_decode($raw, true);
-        return is_array($json) ? $json : [];
+        return is_array($json) ? $json : ($_POST ?: []);
     }
 
-    public function required(string $field, string $customMessage = null): self {
+    public function required(string $field, ?string $customMessage = null): self {
         if (!isset($this->data[$field]) || trim((string)$this->data[$field]) === '') {
             $this->errors[$field][] = $customMessage ?: "The {$field} field is required.";
         }
         return $this;
     }
 
-    public function phone(string $field): self {
-        if (isset($this->data[$field])) {
-            $cleaned = preg_replace('/[^0-9]/', '', (string)$this->data[$field]);
-            if (strlen($cleaned) < 10) {
-                $this->errors[$field][] = "Please provide a valid phone number with at least 10 digits.";
+    public function email(string $field, ?string $customMessage = null): self {
+        if (isset($this->data[$field]) && trim((string)$this->data[$field]) !== '') {
+            if (!filter_var($this->data[$field], FILTER_VALIDATE_EMAIL)) {
+                $this->errors[$field][] = $customMessage ?: "The {$field} must be a valid email address.";
             }
         }
         return $this;
     }
 
-    public function bloodGroup(string $field): self {
-        $valid = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
-        if (isset($this->data[$field]) && !in_array(strtoupper(trim($this->data[$field])), $valid, true)) {
-            $this->errors[$field][] = "Invalid blood group. Must be one of: " . implode(', ', $valid);
+    public function phone(string $field, ?string $customMessage = null): self {
+        if (isset($this->data[$field])) {
+            $cleaned = preg_replace('/[^0-9]/', '', (string)$this->data[$field]);
+            if (strlen($cleaned) < 10) {
+                $this->errors[$field][] = $customMessage ?: "Please provide a valid phone number (at least 10 digits).";
+            }
         }
         return $this;
     }
 
-    public function integer(string $field, int $min = null, int $max = null): self {
+    public function bloodGroup(string $field, ?string $customMessage = null): self {
+        $valid = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+        if (isset($this->data[$field]) && !in_array(strtoupper(trim((string)$this->data[$field])), $valid, true)) {
+            $this->errors[$field][] = $customMessage ?: "Invalid blood group. Must be one of: " . implode(', ', $valid);
+        }
+        return $this;
+    }
+
+    public function integer(string $field, ?int $min = null, ?int $max = null, ?string $customMessage = null): self {
         if (isset($this->data[$field])) {
             $val = filter_var($this->data[$field], FILTER_VALIDATE_INT);
             if ($val === false) {
-                $this->errors[$field][] = "The {$field} must be an integer.";
+                $this->errors[$field][] = $customMessage ?: "The {$field} must be an integer.";
+            } else {
+                if ($min !== null && $val < $min) {
+                    $this->errors[$field][] = $customMessage ?: "The {$field} must be at least {$min}.";
+                }
+                if ($max !== null && $val > $max) {
+                    $this->errors[$field][] = $customMessage ?: "The {$field} cannot exceed {$max}.";
+                }
+            }
+        }
+        return $this;
+    }
+
+    public function numeric(string $field, ?float $min = null, ?float $max = null): self {
+        if (isset($this->data[$field])) {
+            $val = filter_var($this->data[$field], FILTER_VALIDATE_FLOAT);
+            if ($val === false) {
+                $this->errors[$field][] = "The {$field} must be a valid number.";
             } else {
                 if ($min !== null && $val < $min) {
                     $this->errors[$field][] = "The {$field} must be at least {$min}.";
@@ -62,6 +89,13 @@ class Validator {
                     $this->errors[$field][] = "The {$field} cannot exceed {$max}.";
                 }
             }
+        }
+        return $this;
+    }
+
+    public function in(string $field, array $values, ?string $customMessage = null): self {
+        if (isset($this->data[$field]) && !in_array($this->data[$field], $values, true)) {
+            $this->errors[$field][] = $customMessage ?: "The {$field} must be one of: " . implode(', ', $values);
         }
         return $this;
     }
@@ -91,4 +125,3 @@ class Validator {
         return htmlspecialchars(trim((string)$str), ENT_QUOTES, 'UTF-8');
     }
 }
-

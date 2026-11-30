@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -22,7 +23,7 @@ import com.example.blooddonorfinder3.ui.theme.*
 
 @Composable
 fun RequestConfirmationScreen(
-    request: BloodRequest,
+    request: BloodRequest?,
     onTrackRequestClick: () -> Unit,
     onBackHomeClick: () -> Unit,
     onBackClick: () -> Unit,
@@ -46,7 +47,6 @@ fun RequestConfirmationScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             AppScreenHeader(
-                screenNumberPrefix = "18",
                 title = "Request sent",
                 onBackClick = onBackClick
             )
@@ -83,7 +83,7 @@ fun RequestConfirmationScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "8 nearby donors received your request. We'll let you know when someone responds.",
+                text = "8 nearby donors received your request?. We'll let you know when someone responds.",
                 fontSize = 15.sp,
                 color = NeutralMedium,
                 textAlign = TextAlign.Center,
@@ -106,7 +106,7 @@ fun RequestConfirmationScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Request #${request.id}",
+                            text = "Request #${request?.id ?: ""}",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = NeutralDark
@@ -129,7 +129,7 @@ fun RequestConfirmationScreen(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = "${request.bloodGroup} · ${request.units} units",
+                        text = "${request?.bloodGroup ?: ""}  •  ${request?.units ?: ""} units",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = BloodRedPrimary
@@ -137,16 +137,39 @@ fun RequestConfirmationScreen(
 
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    Text(
-                        text = request.hospitalName,
-                        fontSize = 15.sp,
-                        color = NeutralDark
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocationOn,
+                            contentDescription = "Detected GPS Location",
+                            tint = BloodRedPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Column {
+                            Text(
+                                text = request?.hospitalAddress ?: request?.hospitalName ?: "Current GPS Location",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = NeutralDark
+                            )
+                            if (request != null && request.lat > 0.0 && request.lng > 0.0) {
+                                Text(
+                                    text = "GPS Coordinates: %.4f, %.4f".format(request.lat, request.lng),
+                                    fontSize = 12.sp,
+                                    color = GreenSuccess,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(4.dp))
 
                     Text(
-                        text = "Needed today by 2:00 PM · ${request.alertRadiusKm} km alert radius",
+                        text = "Needed today by 2:00 PM  •  ${request?.alertRadiusKm ?: ""} km alert radius",
                         fontSize = 13.sp,
                         color = NeutralMedium
                     )

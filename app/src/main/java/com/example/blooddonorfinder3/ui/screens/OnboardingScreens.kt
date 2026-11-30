@@ -193,7 +193,7 @@ fun GenericOnboardingScreen(
 @Composable
 fun Onboarding1Screen(onNext: () -> Unit, onSkip: () -> Unit) {
     GenericOnboardingScreen(
-        headerPrefix = "02 · WELCOME",
+        headerPrefix = "",
         badgeText = "B+ donors · just 1.2 km away",
         chipText = "CLOSER TO CARE",
         title = "The right donor, closer than you think.",
@@ -210,7 +210,7 @@ fun Onboarding1Screen(onNext: () -> Unit, onSkip: () -> Unit) {
 @Composable
 fun Onboarding2Screen(onNext: () -> Unit, onSkip: () -> Unit) {
     GenericOnboardingScreen(
-        headerPrefix = "03 · WHEN TIME MATTERS",
+        headerPrefix = "",
         badgeText = "One request. A nearby community.",
         chipText = "HELP WITHOUT THE WAIT",
         title = "Reach out when every minute counts.",
@@ -227,7 +227,7 @@ fun Onboarding2Screen(onNext: () -> Unit, onSkip: () -> Unit) {
 @Composable
 fun Onboarding3Screen(onGetStarted: () -> Unit, onSkip: () -> Unit) {
     GenericOnboardingScreen(
-        headerPrefix = "04 · MAKE A DIFFERENCE",
+        headerPrefix = "",
         badgeText = "A B+ request within your 3 km area",
         chipText = "YOUR AREA. YOUR IMPACT.",
         title = "Be there for someone nearby.",

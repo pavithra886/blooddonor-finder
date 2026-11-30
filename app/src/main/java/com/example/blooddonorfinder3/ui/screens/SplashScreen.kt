@@ -36,15 +36,8 @@ fun SplashScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Header prefix
-            Text(
-                text = "01 · LOCAL BLOOD DONOR FINDER",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = NeutralMedium,
-                letterSpacing = 0.5.sp,
-                modifier = Modifier.padding(top = 16.dp)
-            )
+            // App title area
+            Spacer(modifier = Modifier.height(16.dp))
 
             // Center content
             Column(
@@ -104,7 +97,7 @@ fun SplashScreen(
                 modifier = Modifier.padding(bottom = 24.dp)
             ) {
                 Text(
-                    text = "A community of care in Bengaluru",
+                    text = "A community of care in Chennai",
                     fontSize = 13.sp,
                     color = NeutralMedium
                 )

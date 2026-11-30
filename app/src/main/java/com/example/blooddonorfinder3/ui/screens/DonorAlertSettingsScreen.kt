@@ -34,7 +34,8 @@ fun DonorAlertSettingsScreen(
     Scaffold(
         bottomBar = {
             AppBottomNavigationBar(
-                currentRoute = "donor_dashboard",
+                currentRoute = "donor_alert_settings",
+                userRole = "Donor",
                 onNavigate = onNavigateBottom
             )
         },
@@ -48,7 +49,6 @@ fun DonorAlertSettingsScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             AppScreenHeader(
-                screenNumberPrefix = "19",
                 title = "Donor alert settings",
                 onBackClick = onBackClick
             )
@@ -199,7 +199,7 @@ fun DonorAlertSettingsScreen(
             )
 
             OutlinedTextField(
-                value = "Indiranagar, Bengaluru",
+                value = "Chennai, Tamil Nadu",
                 onValueChange = {},
                 readOnly = true,
                 trailingIcon = { Icon(Icons.Outlined.LocationOn, contentDescription = null) },
@@ -279,7 +279,7 @@ fun DonorAlertSettingsScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Quiet hours: 10:00 PM – 7:00 AM. Only urgent alerts bypass quiet hours if Android permits.",
+                text = "Quiet hours: 10:00 PM - 7:00 AM. Only urgent alerts bypass quiet hours if Android permits.",
                 fontSize = 12.sp,
                 color = NeutralMedium,
                 lineHeight = 16.sp

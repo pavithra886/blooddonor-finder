@@ -1,4 +1,4 @@
-package com.example.blooddonorfinder3.ui.screens
+﻿package com.example.blooddonorfinder3.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -32,13 +32,12 @@ fun ScoreBreakdownScreen(
         ) {
             Column {
                 AppScreenHeader(
-                    screenNumberPrefix = "14",
                     title = "Score breakdown",
                     onBackClick = onBackClick
                 )
 
                 Text(
-                    text = "#BL1042 · Suggested donors",
+                    text = "#BL1042  •  Suggested donors",
                     fontSize = 13.sp,
                     color = NeutralMedium,
                     modifier = Modifier.padding(bottom = 16.dp)
@@ -74,7 +73,7 @@ fun ScoreBreakdownScreen(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "${donor.bloodGroup} donor · ${donor.distanceKm} km · available",
+                                    text = "${donor.bloodGroup} donor  •  ${donor.distanceKm} km  •  available",
                                     fontSize = 13.sp,
                                     color = NeutralMedium
                                 )
@@ -97,7 +96,7 @@ fun ScoreBreakdownScreen(
                         ScoreProgressItem(
                             title = "Distance",
                             scoreText = "38 / 40",
-                            subtitle = "${donor.distanceKm} km away · within the highest proximity band.",
+                            subtitle = "${donor.distanceKm} km away  •  within the highest proximity band.",
                             progress = 38f / 40f
                         )
 
@@ -107,7 +106,7 @@ fun ScoreBreakdownScreen(
                         ScoreProgressItem(
                             title = "Rest period",
                             scoreText = "10 / 10",
-                            subtitle = "${donor.daysRested} days since last donation · self-reported.",
+                            subtitle = "${donor.daysRested} days since last donation  •  self-reported.",
                             progress = 1.0f
                         )
 

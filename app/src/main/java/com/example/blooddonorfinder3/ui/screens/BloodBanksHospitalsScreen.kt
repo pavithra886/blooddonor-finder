@@ -1,4 +1,4 @@
-package com.example.blooddonorfinder3.ui.screens
+﻿package com.example.blooddonorfinder3.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -42,7 +42,6 @@ fun BloodBanksHospitalsScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             AppScreenHeader(
-                screenNumberPrefix = "31",
                 title = "Blood banks & hospitals",
                 onBackClick = onBackClick
             )
@@ -57,7 +56,7 @@ fun BloodBanksHospitalsScreen(
             )
 
             OutlinedTextField(
-                value = "Indiranagar, Bengaluru",
+                value = "Chennai, Tamil Nadu",
                 onValueChange = {},
                 readOnly = true,
                 trailingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
@@ -97,7 +96,7 @@ fun BloodBanksHospitalsScreen(
                             Spacer(modifier = Modifier.height(4.dp))
 
                             Text(
-                                text = "${hospital.distanceKm} km · ${hospital.type}",
+                                text = "${hospital.distanceKm} km  •  ${hospital.type}",
                                 fontSize = 13.sp,
                                 color = NeutralMedium
                             )

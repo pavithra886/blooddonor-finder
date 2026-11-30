@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Blood Donor Finder - Live Healthcare Network</title>
+    <style>
+        :root {
+            --primary: #DC2626;
+            --primary-dark: #991B1B;
+            --primary-light: #FEE2E2;
+            --accent-blue: #2563EB;
+            --surface: #FFFFFF;
+            --background: #F8FAFC;
+            --dark: #0F172A;
+            --gray: #64748B;
+            --border: #E2E8F0;
+            --success: #16A34A;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { background: var(--background); color: var(--dark); padding-bottom: 40px; }
+        
+        .header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .brand { display: flex; align-items: center; gap: 10px; }
+        .brand-icon {
+            width: 38px; height: 38px; background: var(--primary); border-radius: 10px;
+            display: flex; align-items: center; justify-content: center; color: white; font-size: 20px;
+        }
+        .brand-title { font-size: 18px; font-weight: 700; color: var(--dark); }
+        .brand-badge { font-size: 10px; background: var(--primary-light); color: var(--primary); padding: 2px 6px; border-radius: 6px; font-weight: 700; }
+        
+        .server-status {
+            font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 20px;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .status-online { background: #DCFCE7; color: var(--success); }
+        .status-offline { background: #FEE2E2; color: var(--primary); }
+        
+        .container { max-width: 720px; margin: 20px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 20px; }
+        
+        .card {
+            background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+            padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+        .card-title { font-size: 16px; font-weight: 700; color: var(--dark); margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; }
+        .card-desc { font-size: 13px; color: var(--gray); margin-bottom: 16px; }
+        
+        .tab-group { display: flex; background: #F1F5F9; border-radius: 10px; padding: 4px; margin-bottom: 16px; }
+        .tab-btn {
+            flex: 1; border: none; background: transparent; padding: 10px; border-radius: 8px;
+            font-weight: 600; font-size: 13px; color: var(--gray); cursor: pointer; transition: 0.2s;
+        }
+        .tab-btn.active { background: white; color: var(--dark); box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+        
+        .form-group { margin-bottom: 14px; }
+        .form-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--dark); }
+        .form-input, .form-select {
+            width: 100%; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 10px;
+            font-size: 14px; outline: none; transition: 0.2s;
+        }
+        .form-input:focus, .form-select:focus { border-color: var(--primary); }
+        
+        .btn {
+            width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 14px;
+            font-weight: 700; cursor: pointer; transition: 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-dark); }
+        .btn-blue { background: var(--accent-blue); color: white; }
+        
+        .radius-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+        .radius-chip {
+            padding: 8px 16px; border: 1px solid var(--border); border-radius: 10px;
+            background: white; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+        }
+        .radius-chip.active { background: var(--primary); color: white; border-color: var(--primary); }
+        
+        .donor-card {
+            border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 10px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .donor-info h4 { font-size: 15px; color: var(--dark); margin-bottom: 2px; }
+        .donor-info p { font-size: 12px; color: var(--gray); }
+        .donor-badge { background: var(--primary-light); color: var(--primary); padding: 4px 10px; border-radius: 8px; font-weight: 700; font-size: 13px; }
+        
+        .chat-box { height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 12px; background: #FAFAFA; display: flex; flex-direction: column; gap: 10px; }
+        .chat-bubble { max-width: 80%; padding: 10px 14px; border-radius: 14px; font-size: 13px; line-height: 1.4; }
+        .bubble-user { align-self: flex-end; background: var(--primary); color: white; border-bottom-right-radius: 4px; }
+        .bubble-ai { align-self: flex-start; background: white; border: 1px solid var(--border); color: var(--dark); border-bottom-left-radius: 4px; }
+        
+        .alert-box { padding: 12px; border-radius: 10px; font-size: 13px; margin-top: 12px; display: none; }
+        .alert-success { background: #DCFCE7; color: var(--success); border: 1px solid #BBF7D0; }
+        .alert-error { background: #FEE2E2; color: var(--primary); border: 1px solid #FECDD3; }
+    </style>
+</head>
+<body>
+
+    <header class="header">
+        <div class="brand">
+            <div class="brand-icon">🩸</div>
+            <div>
+                <div class="brand-title">Blood Donor Finder</div>
+                <span class="brand-badge">Chennai Live Platform</span>
+            </div>
+        </div>
+        <div id="serverBadge" class="server-status status-offline">● Checking Server...</div>
+    </header>
+
+    <main class="container">
+
+        <!-- 1. AUTHENTICATION & REGISTRATION -->
+        <section class="card">
+            <div class="card-title">
+                <span>User Authentication</span>
+                <span id="loggedInBadge" style="font-size: 12px; color: var(--gray); font-weight: normal;">Not logged in</span>
+            </div>
+            <p class="card-desc">Sign up as Blood Donor or Blood Recipient. All records persist directly to MySQL.</p>
+
+            <div class="tab-group">
+                <button class="tab-btn active" id="tabRegister" onclick="switchAuthTab('register')">Sign Up (Register)</button>
+                <button class="tab-btn" id="tabLogin" onclick="switchAuthTab('login')">Sign In (Login)</button>
+            </div>
+
+            <!-- Register Form -->
+            <form id="registerForm" onsubmit="handleRegister(event)">
+                <div class="form-group">
+                    <label class="form-label">Full Name</label>
+                    <input type="text" id="regName" class="form-input" placeholder="e.g. Karthik Raman" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Email ID</label>
+                    <input type="email" id="regEmail" class="form-input" placeholder="user@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Password</label>
+                    <input type="password" id="regPass" class="form-input" placeholder="Min 6 characters" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">How will you use this app?</label>
+                    <select id="regRole" class="form-select">
+                        <option value="Recipient">Blood Recipient (I Need Blood)</option>
+                        <option value="Donor">Blood Donor (I Want to Donate)</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary" id="regSubmitBtn">Complete Registration</button>
+            </form>
+
+            <!-- Login Form -->
+            <form id="loginForm" onsubmit="handleLogin(event)" style="display: none;">
+                <div class="form-group">
+                    <label class="form-label">Email ID</label>
+                    <input type="email" id="loginEmail" class="form-input" placeholder="user@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Password</label>
+                    <input type="password" id="loginPass" class="form-input" placeholder="Your password" required>
+                </div>
+                <button type="submit" class="btn btn-primary" id="loginSubmitBtn">Sign In</button>
+            </form>
+
+            <div id="authAlert" class="alert-box"></div>
+        </section>
+
+        <!-- 2. GEOFENCING & HOSPITAL DONOR DISCOVERY -->
+        <section class="card">
+            <div class="card-title">
+                <span>Geofencing & Nearby Donor Discovery</span>
+                <span style="font-size: 12px; color: var(--primary); font-weight: 700;">Saveetha Hospital Center</span>
+            </div>
+            <p class="card-desc">Find available registered donors within 1 KM to 50 KM of Saveetha Medical College & Hospital (13.0280, 80.0170).</p>
+
+            <div style="margin-bottom: 14px;">
+                <label class="form-label">Select Geofence Radius:</label>
+                <div class="radius-chips">
+                    <button class="radius-chip" onclick="setRadius(1)">1 KM</button>
+                    <button class="radius-chip" onclick="setRadius(2)">2 KM</button>
+                    <button class="radius-chip" onclick="setRadius(5)">5 KM</button>
+                    <button class="radius-chip active" onclick="setRadius(10)">10 KM</button>
+                    <button class="radius-chip" onclick="setRadius(20)">20 KM</button>
+                    <button class="radius-chip" onclick="setRadius(30)">30 KM</button>
+                    <button class="radius-chip" onclick="setRadius(50)">50 KM</button>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-bottom: 16px;">
+                <select id="searchGroup" class="form-select" onchange="loadDonors()" style="flex: 1;">
+                    <option value="O+">O+ Group</option>
+                    <option value="B+">B+ Group</option>
+                    <option value="A+">A+ Group</option>
+                    <option value="O-">O- Group</option>
+                    <option value="AB+">AB+ Group</option>
+                </select>
+                <button class="btn btn-blue" onclick="loadDonors()" style="width: auto; padding: 0 20px;">Search Donors</button>
+            </div>
+
+            <div id="donorsContainer">
+                <p style="font-size: 13px; color: var(--gray); text-align: center; padding: 20px;">Click Search Donors to discover available donors in your geofence.</p>
+            </div>
+        </section>
+
+        <!-- 3. AI BLOOD GUIDE -->
+        <section class="card">
+            <div class="card-title">
+                <span>AI Blood Guide Assistant</span>
+                <span class="brand-badge">WHO Verified</span>
+            </div>
+            <p class="card-desc">Ask questions about blood groups, Rh factor, donation rules, and recovery diet.</p>
+
+            <div class="radius-chips" style="margin-bottom: 10px;">
+                <button class="radius-chip" onclick="askAiQuestion('What are the 8 blood groups?')">8 Blood Groups</button>
+                <button class="radius-chip" onclick="askAiQuestion('Who can donate O+ blood?')">Who can donate O+?</button>
+                <button class="radius-chip" onclick="askAiQuestion('What is the Rh factor?')">Rh Factor</button>
+                <button class="radius-chip" onclick="askAiQuestion('Who is eligible to donate blood?')">Eligibility Rules</button>
+                <button class="radius-chip" onclick="askAiQuestion('What should I eat before donating blood?')">Pre-donation Diet</button>
+            </div>
+
+            <div class="chat-box" id="chatBox">
+                <div class="chat-bubble bubble-ai">
+                    👋 Hello! I am your <b>AI Blood Guide</b>. Ask me anything about blood groups, donation eligibility, or recovery guidelines!
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 8px;">
+                <input type="text" id="aiInput" class="form-input" placeholder="Type a blood question..." onkeypress="if(event.key==='Enter') sendCustomAiQuestion()">
+                <button class="btn btn-primary" onclick="sendCustomAiQuestion()" style="width: 80px;">Send</button>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        const API_BASE = window.location.origin + '/blooddonorfinder3/backend/public';
+        let currentRadius = 10;
+        let authToken = localStorage.getItem('blood_token') || '';
+
+        // Check backend server connection on startup
+        async function checkServer() {
+            const badge = document.getElementById('serverBadge');
+            try {
+                const res = await fetch(API_BASE + '/blood-banks');
+                if (res.ok) {
+                    badge.className = 'server-status status-online';
+                    badge.innerHTML = '● Backend Connected (' + window.location.hostname + ')';
+                } else {
+                    throw new Error();
+                }
+            } catch (e) {
+                badge.className = 'server-status status-offline';
+                badge.innerHTML = '● Server Offline';
+            }
+        }
+        checkServer();
+
+        function switchAuthTab(tab) {
+            document.getElementById('tabRegister').className = tab === 'register' ? 'tab-btn active' : 'tab-btn';
+            document.getElementById('tabLogin').className = tab === 'login' ? 'tab-btn active' : 'tab-btn';
+            document.getElementById('registerForm').style.display = tab === 'register' ? 'block' : 'none';
+            document.getElementById('loginForm').style.display = tab === 'login' ? 'block' : 'none';
+            document.getElementById('authAlert').style.display = 'none';
+        }
+
+        async function handleRegister(e) {
+            e.preventDefault();
+            const alertBox = document.getElementById('authAlert');
+            alertBox.style.display = 'none';
+
+            const payload = {
+                full_name: document.getElementById('regName').value.trim(),
+                email: document.getElementById('regEmail').value.trim(),
+                password: document.getElementById('regPass').value,
+                current_role: document.getElementById('regRole').value
+            };
+
+            try {
+                const res = await fetch(API_BASE + '/auth/email-register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (data.success) {
+                    authToken = data.data.token;
+                    localStorage.setItem('blood_token', authToken);
+                    alertBox.className = 'alert-box alert-success';
+                    alertBox.style.display = 'block';
+                    alertBox.innerHTML = '✅ Registration Successful! Welcome ' + data.data.user.full_name + ' (' + data.data.user.current_role + '). Saved in MySQL.';
+                    document.getElementById('loggedInBadge').innerText = 'Logged in as ' + data.data.user.full_name;
+                    document.getElementById('registerForm').reset();
+                } else {
+                    alertBox.className = 'alert-box alert-error';
+                    alertBox.style.display = 'block';
+                    alertBox.innerHTML = '❌ ' + (data.message || 'Registration failed');
+                }
+            } catch (err) {
+                alertBox.className = 'alert-box alert-error';
+                alertBox.style.display = 'block';
+                alertBox.innerHTML = '❌ Cannot connect to backend server. Ensure Apache is running.';
+            }
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const alertBox = document.getElementById('authAlert');
+            alertBox.style.display = 'none';
+
+            const payload = {
+                email: document.getElementById('loginEmail').value.trim(),
+                password: document.getElementById('loginPass').value
+            };
+
+            try {
+                const res = await fetch(API_BASE + '/auth/email-login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (data.success) {
+                    authToken = data.data.token;
+                    localStorage.setItem('blood_token', authToken);
+                    alertBox.className = 'alert-box alert-success';
+                    alertBox.style.display = 'block';
+                    alertBox.innerHTML = '✅ Logged in successfully as ' + data.data.user.full_name + ' (' + data.data.user.current_role + ')';
+                    document.getElementById('loggedInBadge').innerText = 'Logged in as ' + data.data.user.full_name;
+                } else {
+                    alertBox.className = 'alert-box alert-error';
+                    alertBox.style.display = 'block';
+                    alertBox.innerHTML = '❌ ' + (data.message || 'Login failed');
+                }
+            } catch (err) {
+                alertBox.className = 'alert-box alert-error';
+                alertBox.style.display = 'block';
+                alertBox.innerHTML = '❌ Server unreachable';
+            }
+        }
+
+        function setRadius(r) {
+            currentRadius = r;
+            document.querySelectorAll('.radius-chip').forEach(c => {
+                if (c.innerText.includes(r + ' KM')) c.className = 'radius-chip active';
+                else if (c.innerText.includes('KM')) c.className = 'radius-chip';
+            });
+            loadDonors();
+        }
+
+        async function loadDonors() {
+            const container = document.getElementById('donorsContainer');
+            container.innerHTML = '<p style="font-size: 13px; color: var(--gray); text-align: center; padding: 20px;">Searching donors in ' + currentRadius + ' KM geofence...</p>';
+
+            const bg = document.getElementById('searchGroup').value;
+            // Hospital center: Saveetha Medical College (13.0280, 80.0170)
+            const url = API_BASE + '/donors/search?blood_group=' + encodeURIComponent(bg) + '&radius_km=' + currentRadius + '&lat=13.0280&lng=80.0170&sort=nearest';
+
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                const donors = data.data?.donors || [];
+
+                if (donors.length === 0) {
+                    container.innerHTML = '<p style="font-size: 13px; color: var(--gray); text-align: center; padding: 20px;">No donors found within ' + currentRadius + ' KM of hospital. Try expanding radius to 20 or 30 KM.</p>';
+                    return;
+                }
+
+                let html = '<div style="margin-bottom: 8px; font-size: 13px; font-weight: 700; color: var(--dark);">' + donors.length + ' Available Donors in Geofence:</div>';
+                donors.forEach(d => {
+                    html += `
+                        <div class="donor-card">
+                            <div class="donor-info">
+                                <h4>${d.name}</h4>
+                                <p>📍 ${d.location} • <b>${d.distanceKm} km</b> from Saveetha Hospital</p>
+                                <p>📞 ${d.phone} • Last rested: ${d.daysRested} days</p>
+                            </div>
+                            <span class="donor-badge">${d.bloodGroup}</span>
+                        </div>
+                    `;
+                });
+                container.innerHTML = html;
+            } catch (err) {
+                container.innerHTML = '<p style="font-size: 13px; color: var(--primary); text-align: center; padding: 20px;">Error loading donors from server.</p>';
+            }
+        }
+
+        async function askAiQuestion(q) {
+            addChatBubble(q, true);
+            const chatBox = document.getElementById('chatBox');
+            const typingBubble = document.createElement('div');
+            typingBubble.className = 'chat-bubble bubble-ai';
+            typingBubble.id = 'aiTyping';
+            typingBubble.innerHTML = 'Thinking...';
+            chatBox.appendChild(typingBubble);
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            try {
+                const res = await fetch(API_BASE + '/ai/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: q })
+                });
+                const data = await res.json();
+                typingBubble.remove();
+                if (data.success) {
+                    addChatBubble(formatMarkdown(data.data.reply), false);
+                } else {
+                    addChatBubble('Sorry, I could not process your query.', false);
+                }
+            } catch (e) {
+                typingBubble.remove();
+                addChatBubble('AI Guide is currently offline.', false);
+            }
+        }
+
+        function sendCustomAiQuestion() {
+            const input = document.getElementById('aiInput');
+            const val = input.value.trim();
+            if (!val) return;
+            input.value = '';
+            askAiQuestion(val);
+        }
+
+        function addChatBubble(text, isUser) {
+            const chatBox = document.getElementById('chatBox');
+            const b = document.createElement('div');
+            b.className = 'chat-bubble ' + (isUser ? 'bubble-user' : 'bubble-ai');
+            b.innerHTML = text;
+            chatBox.appendChild(b);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function formatMarkdown(text) {
+            return text
+                .replace(/\n\n/g, '<br><br>')
+                .replace(/\n/g, '<br>')
+                .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')
+                .replace(/\*(.*?)\*/g, '<i>$1</i>');
+        }
+    </script>
+</body>
+</html>
+

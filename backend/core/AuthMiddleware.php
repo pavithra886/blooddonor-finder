@@ -23,7 +23,7 @@ class AuthMiddleware {
         $db = Database::getConnection();
 
         $stmt = $db->prepare('
-            SELECT u.* 
+            SELECT u.*, t.token as active_token, t.expires_at as token_expires_at
             FROM api_tokens t
             INNER JOIN users u ON u.id = t.user_id
             WHERE t.token = :token AND t.expires_at > NOW()
@@ -37,6 +37,35 @@ class AuthMiddleware {
         }
 
         return $user;
+    }
+
+    public static function optional(): ?array {
+        $headers = self::getAuthorizationHeader();
+        if (empty($headers) || !preg_match('/Bearer\s(\S+)/', $headers, $matches)) {
+            return null;
+        }
+
+        $token = $matches[1];
+        $db = Database::getConnection();
+
+        $stmt = $db->prepare('
+            SELECT u.*, t.token as active_token
+            FROM api_tokens t
+            INNER JOIN users u ON u.id = t.user_id
+            WHERE t.token = :token AND t.expires_at > NOW()
+            LIMIT 1
+        ');
+        $stmt->execute(['token' => $token]);
+        $user = $stmt->fetch();
+        return $user ?: null;
+    }
+
+    public static function getBearerToken(): ?string {
+        $headers = self::getAuthorizationHeader();
+        if (!empty($headers) && preg_match('/Bearer\s(\S+)/', $headers, $matches)) {
+            return $matches[1];
+        }
+        return null;
     }
 
     private static function getAuthorizationHeader(): ?string {
@@ -58,4 +87,3 @@ class AuthMiddleware {
         return null;
     }
 }
-

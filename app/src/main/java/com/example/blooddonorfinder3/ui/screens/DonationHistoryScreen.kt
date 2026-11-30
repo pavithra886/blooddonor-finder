@@ -43,7 +43,6 @@ fun DonationHistoryScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             AppScreenHeader(
-                screenNumberPrefix = "29",
                 title = "Donation history",
                 onBackClick = onBackClick,
                 trailingContent = {
@@ -116,6 +115,33 @@ fun DonationHistoryScreen(
                 modifier = Modifier.padding(bottom = 12.dp)
             )
 
+            if (history.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = SurfaceCard,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, BorderLight),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "No completed donations recorded yet.",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = NeutralDark
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Your donation history will update automatically after a blood donation is completed and verified.",
+                            fontSize = 13.sp,
+                            color = NeutralMedium
+                        )
+                    }
+                }
+            }
+
             history.forEach { record ->
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -164,7 +190,7 @@ fun DonationHistoryScreen(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         Text(
-                            text = "${record.type} · ${record.units} unit",
+                            text = "${record.type}  •  ${record.units} unit",
                             fontSize = 13.sp,
                             color = NeutralMedium
                         )

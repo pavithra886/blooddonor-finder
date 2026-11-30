@@ -1,12 +1,17 @@
 package com.example.blooddonorfinder3.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.blooddonorfinder3.model.*
 import com.example.blooddonorfinder3.ui.screens.*
 import com.example.blooddonorfinder3.viewmodel.AppViewModel
 
@@ -19,10 +24,25 @@ fun AppNavGraph(
     val userPhone by viewModel.userPhone.collectAsState()
     val userBloodGroup by viewModel.userBloodGroup.collectAsState()
     val userArea by viewModel.userArea.collectAsState()
+    val userRole by viewModel.userRole.collectAsState()
     val activeRequest by viewModel.activeRequest.collectAsState()
     val isDonorAvailable by viewModel.isDonorAvailable.collectAsState()
-    val donors = viewModel.donorsList
-    val topDonor = donors.first()
+    val isDemoMode by viewModel.isDemoMode.collectAsState()
+    val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
+    val searchBloodGroup by viewModel.searchBloodGroup.collectAsState()
+    val searchRadiusKm by viewModel.searchRadiusKm.collectAsState()
+    val searchSort by viewModel.searchSort.collectAsState()
+    val donorSearchError by viewModel.donorSearchError.collectAsState()
+    val locationError by viewModel.locationError.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
+    val donors by viewModel.donorsFlow.collectAsState()
+    val selectedProfileDonor by viewModel.selectedProfileDonor.collectAsState()
+
+    var selectedRoleChoice by remember { mutableStateOf("Recipient") }
+
+    // No hardcoded fallback donor — real data only
+    val topDonor: Donor? = donors.firstOrNull()
+    val activeProfileDonor: Donor? = selectedProfileDonor ?: topDonor
 
     NavHost(
         navController = navController,
@@ -31,7 +51,42 @@ fun AppNavGraph(
         // 01 Splash
         composable(ScreenRoutes.SPLASH) {
             SplashScreen(
-                onNavigateNext = { navController.navigate(ScreenRoutes.ONBOARDING_1) }
+                onNavigateNext = {
+                    if (viewModel.authRepo.isLoggedIn()) {
+                        navController.navigate(ScreenRoutes.HOME) {
+                            popUpTo(ScreenRoutes.SPLASH) { inclusive = true }
+                        }
+                    } else {
+                        navController.navigate(ScreenRoutes.ROLE_SELECTION) {
+                            popUpTo(ScreenRoutes.SPLASH) { inclusive = true }
+                        }
+                    }
+                }
+            )
+        }
+
+        // 01b Welcome Role Selection
+        composable(ScreenRoutes.ROLE_SELECTION) {
+            val isAuth = viewModel.authRepo.isLoggedIn()
+            val currentRole = userRole
+            RoleSelectionScreen(
+                isLoggedIn = isAuth,
+                currentRole = currentRole,
+                onSelectRole = { role ->
+                    selectedRoleChoice = role
+                    if (isAuth) {
+                        viewModel.switchRole(role, onSuccess = {
+                            navController.navigate(ScreenRoutes.HOME) {
+                                popUpTo(ScreenRoutes.ROLE_SELECTION) { inclusive = true }
+                            }
+                        })
+                    } else {
+                        navController.navigate(ScreenRoutes.LOGIN)
+                    }
+                },
+                onLoginClick = {
+                    navController.navigate(ScreenRoutes.LOGIN)
+                }
             )
         }
 
@@ -39,7 +94,7 @@ fun AppNavGraph(
         composable(ScreenRoutes.ONBOARDING_1) {
             Onboarding1Screen(
                 onNext = { navController.navigate(ScreenRoutes.ONBOARDING_2) },
-                onSkip = { navController.navigate(ScreenRoutes.LOGIN) }
+                onSkip = { navController.navigate(ScreenRoutes.ROLE_SELECTION) }
             )
         }
 
@@ -47,39 +102,92 @@ fun AppNavGraph(
         composable(ScreenRoutes.ONBOARDING_2) {
             Onboarding2Screen(
                 onNext = { navController.navigate(ScreenRoutes.ONBOARDING_3) },
-                onSkip = { navController.navigate(ScreenRoutes.LOGIN) }
+                onSkip = { navController.navigate(ScreenRoutes.ROLE_SELECTION) }
             )
         }
 
         // 04 Onboarding 3
         composable(ScreenRoutes.ONBOARDING_3) {
             Onboarding3Screen(
-                onGetStarted = { navController.navigate(ScreenRoutes.LOGIN) },
-                onSkip = { navController.navigate(ScreenRoutes.LOGIN) }
+                onGetStarted = { navController.navigate(ScreenRoutes.ROLE_SELECTION) },
+                onSkip = { navController.navigate(ScreenRoutes.ROLE_SELECTION) }
             )
         }
 
-        // 05 Login
+        // 05 Login (Name, Email ID, Password)
         composable(ScreenRoutes.LOGIN) {
+            var authError by remember { mutableStateOf<String?>(null) }
+            val serverIp by viewModel.serverIp.collectAsState()
+            val isLoading by viewModel.isLoading.collectAsState()
+
             LoginScreen(
-                onSendOtp = { navController.navigate(ScreenRoutes.OTP) },
+                errorMessage = authError,
+                serverIp = serverIp,
+                isLoading = isLoading,
+                initialRole = selectedRoleChoice,
+                onUpdateServerIp = { viewModel.updateServerIp(it) },
+                onLogin = { email, password ->
+                    authError = null
+                    viewModel.loginWithEmail(
+                        email = email,
+                        pass = password,
+                        onSuccess = {
+                            authError = null
+                            navController.navigate(ScreenRoutes.HOME) {
+                                popUpTo(ScreenRoutes.LOGIN) { inclusive = true }
+                            }
+                        },
+                        onError = { err ->
+                            authError = err
+                        }
+                    )
+                },
+                onRegister = { name, email, password, role ->
+                    authError = null
+                    viewModel.registerWithEmail(
+                        name = name,
+                        email = email,
+                        pass = password,
+                        role = role,
+                        onSuccess = {
+                            authError = null
+                            navController.navigate(ScreenRoutes.HOME) {
+                                popUpTo(ScreenRoutes.LOGIN) { inclusive = true }
+                            }
+                        },
+                        onError = { err ->
+                            authError = err
+                        }
+                    )
+                },
                 onBackClick = { navController.popBackStack() }
             )
         }
 
-        // 06 OTP
+        // 06 OTP (Redirects to LOGIN if invoked)
         composable(ScreenRoutes.OTP) {
-            OtpVerificationScreen(
-                phone = userPhone,
-                onVerifyClick = { navController.navigate(ScreenRoutes.REGISTER) },
-                onBackClick = { navController.popBackStack() }
-            )
+            LaunchedEffect(Unit) {
+                navController.navigate(ScreenRoutes.LOGIN) {
+                    popUpTo(ScreenRoutes.OTP) { inclusive = true }
+                }
+            }
         }
 
         // 07 Register
         composable(ScreenRoutes.REGISTER) {
             RegisterScreen(
-                onRegisterComplete = { navController.navigate(ScreenRoutes.PERMISSIONS) },
+                onRegisterComplete = { name, phone, age, gender, group, area, role ->
+                    viewModel.createProfile(
+                        name = name,
+                        phone = phone,
+                        age = age,
+                        gender = gender,
+                        group = group,
+                        area = area,
+                        role = role,
+                        onSuccess = { navController.navigate(ScreenRoutes.PERMISSIONS) }
+                    )
+                },
                 onBackClick = { navController.popBackStack() }
             )
         }
@@ -95,16 +203,47 @@ fun AppNavGraph(
 
         // 09 Home
         composable(ScreenRoutes.HOME) {
+            val homeCtx = androidx.compose.ui.platform.LocalContext.current
+            LaunchedEffect(Unit) {
+                if (com.example.blooddonorfinder3.location.LocationHelper.hasLocationPermission(homeCtx)) {
+                    viewModel.fetchDeviceLocation(homeCtx)
+                }
+            }
             HomeScreen(
                 userName = userName,
                 userArea = userArea,
+                userRole = userRole,
                 donor = topDonor,
                 activeRequest = activeRequest,
                 onSearchClick = { navController.navigate(ScreenRoutes.QUICK_SEARCH) },
                 onEmergencyRequestClick = { navController.navigate(ScreenRoutes.EMERGENCY_FORM) },
-                onDonorClick = { navController.navigate(ScreenRoutes.DONOR_PROFILE) },
+                onFindHospitalsClick = { navController.navigate(ScreenRoutes.QUICK_SEARCH) },
+                onHistoryClick = {
+                    if (userRole.equals("Donor", ignoreCase = true)) {
+                        navController.navigate(ScreenRoutes.DONATION_HISTORY)
+                    } else {
+                        navController.navigate(ScreenRoutes.ACTIVE_REQUESTS)
+                    }
+                },
+                onAiBloodGuideClick = { navController.navigate(ScreenRoutes.AI_BLOOD_GUIDE) },
+                onDashboardClick = {
+                    if (userRole.equals("Donor", ignoreCase = true)) {
+                        navController.navigate(ScreenRoutes.DONOR_DASHBOARD)
+                    } else {
+                        navController.navigate(ScreenRoutes.RECIPIENT_DASHBOARD)
+                    }
+                },
+                onDonorClick = { selectedDonor ->
+                    viewModel.selectDonorForProfile(selectedDonor)
+                    navController.navigate(ScreenRoutes.DONOR_PROFILE)
+                },
                 onTrackRequestClick = { navController.navigate(ScreenRoutes.ACTIVE_REQUESTS) },
                 onNotificationsClick = { navController.navigate(ScreenRoutes.NOTIFICATIONS) },
+                onSettingsClick = {
+                    navController.navigate(ScreenRoutes.SETTINGS) {
+                        launchSingleTop = true
+                    }
+                },
                 onNavigateBottom = { route -> navController.navigate(route) }
             )
         }
@@ -113,9 +252,12 @@ fun AppNavGraph(
         composable(ScreenRoutes.QUICK_SEARCH) {
             QuickSearchScreen(
                 initialGroup = userBloodGroup,
-                initialRadius = 5f,
+                initialRadius = 10f,
                 initialIncludeCompatible = true,
-                onFindDonorsClick = { _, _, _ -> navController.navigate(ScreenRoutes.SEARCH_RESULTS) },
+                onFindDonorsClick = { grp, rad, compat ->
+                    viewModel.loadDonors(bloodGroup = grp, radiusKm = rad, includeCompatible = compat)
+                    navController.navigate(ScreenRoutes.SEARCH_RESULTS)
+                },
                 onBackClick = { navController.popBackStack() },
                 onNavigateBottom = { route -> navController.navigate(route) }
             )
@@ -123,10 +265,36 @@ fun AppNavGraph(
 
         // 11 Search Results
         composable(ScreenRoutes.SEARCH_RESULTS) {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
             SearchResultsScreen(
                 donors = donors,
-                onDonorClick = { navController.navigate(ScreenRoutes.DONOR_PROFILE) },
-                onMapViewClick = { navController.navigate(ScreenRoutes.DONOR_MAP_VIEW) },
+                bloodGroup = searchBloodGroup,
+                radiusKm = searchRadiusKm,
+                isLoading = isLoading,
+                errorMessage = donorSearchError,
+                locationError = locationError,
+                selectedSort = searchSort,
+                onSortChange = { newSort ->
+                    viewModel.loadDonors(sort = newSort)
+                },
+                onRetry = {
+                    viewModel.loadDonors()
+                },
+                onRefreshLocation = {
+                    viewModel.fetchDeviceLocation(ctx)
+                },
+                onDonorClick = { selectedDonor ->
+                    viewModel.selectDonorForProfile(selectedDonor)
+                    navController.navigate(ScreenRoutes.DONOR_PROFILE)
+                },
+                onMapViewClick = {
+                    viewModel.focusDonorOnMap(null)
+                    navController.navigate(ScreenRoutes.DONOR_MAP_VIEW)
+                },
+                onDonorMapClick = { selectedDonor ->
+                    viewModel.focusDonorOnMap(selectedDonor)
+                    navController.navigate(ScreenRoutes.DONOR_MAP_VIEW)
+                },
                 onBackClick = { navController.popBackStack() },
                 onNavigateBottom = { route -> navController.navigate(route) }
             )
@@ -135,7 +303,20 @@ fun AppNavGraph(
         // 12 Emergency Form
         composable(ScreenRoutes.EMERGENCY_FORM) {
             EmergencyFormScreen(
-                onFindCompatibleClick = { navController.navigate(ScreenRoutes.AI_SUGGESTION) },
+                viewModel = viewModel,
+                initialIsEmergency = true,
+                onFindCompatibleClick = { navController.navigate(ScreenRoutes.DONOR_MAP_VIEW) },
+                onBackClick = { navController.popBackStack() },
+                onNavigateBottom = { route -> navController.navigate(route) }
+            )
+        }
+
+        // 12b Normal Blood Request Form
+        composable(ScreenRoutes.NORMAL_FORM) {
+            EmergencyFormScreen(
+                viewModel = viewModel,
+                initialIsEmergency = false,
+                onFindCompatibleClick = { navController.navigate(ScreenRoutes.DONOR_MAP_VIEW) },
                 onBackClick = { navController.popBackStack() },
                 onNavigateBottom = { route -> navController.navigate(route) }
             )
@@ -146,21 +327,38 @@ fun AppNavGraph(
             AiSuggestionScreen(
                 topDonor = topDonor,
                 donors = donors,
-                onScoreBreakdownClick = { navController.navigate(ScreenRoutes.SCORE_BREAKDOWN) },
+                onScoreBreakdownClick = {
+                    if (topDonor != null) navController.navigate(ScreenRoutes.SCORE_BREAKDOWN)
+                },
                 onNotifyNearbyClick = { navController.navigate(ScreenRoutes.GEOFENCE_SETUP) },
-                onDonorClick = { navController.navigate(ScreenRoutes.DONOR_PROFILE) },
+                onDonorClick = { selectedDonor ->
+                    viewModel.selectDonorForProfile(selectedDonor)
+                    navController.navigate(ScreenRoutes.DONOR_PROFILE)
+                },
                 onBackClick = { navController.popBackStack() },
                 onNavigateBottom = { route -> navController.navigate(route) }
             )
         }
 
-        // 14 Score Breakdown
-        composable(ScreenRoutes.SCORE_BREAKDOWN) {
-            ScoreBreakdownScreen(
-                donor = topDonor,
-                onGotItClick = { navController.navigate(ScreenRoutes.COMPATIBILITY_CHART) },
+        // 13b AI Blood Guide (Interactive Medical Assistant)
+        composable(ScreenRoutes.AI_BLOOD_GUIDE) {
+            AiBloodGuideScreen(
+                viewModel = viewModel,
                 onBackClick = { navController.popBackStack() }
             )
+        }
+
+        // 14 Score Breakdown
+        composable(ScreenRoutes.SCORE_BREAKDOWN) {
+            if (activeProfileDonor != null) {
+                ScoreBreakdownScreen(
+                    donor = activeProfileDonor,
+                    onGotItClick = { navController.navigate(ScreenRoutes.COMPATIBILITY_CHART) },
+                    onBackClick = { navController.popBackStack() }
+                )
+            } else {
+                navController.popBackStack()
+            }
         }
 
         // 15 Compatibility Chart
@@ -172,13 +370,22 @@ fun AppNavGraph(
 
         // 16 Contact Donor Sheet
         composable(ScreenRoutes.CONTACT_DONOR_SHEET) {
-            ContactDonorSheetScreen(
-                donor = topDonor,
-                onCallClick = { navController.navigate(ScreenRoutes.REQUEST_CONFIRMATION) },
-                onMessageClick = { navController.navigate(ScreenRoutes.REQUEST_CONFIRMATION) },
-                onSendRequestClick = { navController.navigate(ScreenRoutes.REQUEST_CONFIRMATION) },
-                onBackClick = { navController.popBackStack() }
-            )
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            if (activeProfileDonor != null) {
+                ContactDonorSheetScreen(
+                    donor = activeProfileDonor,
+                    onCallClick = {
+                        com.example.blooddonorfinder3.utils.DonorContactUtils.openDialer(ctx, activeProfileDonor.phone)
+                    },
+                    onMessageClick = {
+                        com.example.blooddonorfinder3.utils.DonorContactUtils.openWhatsApp(ctx, activeProfileDonor.phone)
+                    },
+                    onSendRequestClick = { navController.navigate(ScreenRoutes.REQUEST_CONFIRMATION) },
+                    onBackClick = { navController.popBackStack() }
+                )
+            } else {
+                navController.popBackStack()
+            }
         }
 
         // 17 Geofence Setup
@@ -204,8 +411,8 @@ fun AppNavGraph(
         // 19 Donor Alert Settings
         composable(ScreenRoutes.DONOR_ALERT_SETTINGS) {
             DonorAlertSettingsScreen(
-                donorName = topDonor.name,
-                donorBloodGroup = topDonor.bloodGroup,
+                donorName = topDonor?.name ?: userName,
+                donorBloodGroup = topDonor?.bloodGroup ?: userBloodGroup,
                 onSavePreferencesClick = { navController.navigate(ScreenRoutes.DONOR_DASHBOARD) },
                 onBackClick = { navController.popBackStack() },
                 onNavigateBottom = { route -> navController.navigate(route) }
@@ -225,6 +432,7 @@ fun AppNavGraph(
         composable(ScreenRoutes.DONOR_RESPONSE) {
             DonorResponseScreen(
                 request = activeRequest,
+                donorName = userName,
                 onICanDonateClick = {
                     viewModel.acceptRequest()
                     navController.navigate(ScreenRoutes.DONOR_ACCEPTED)
@@ -238,7 +446,7 @@ fun AppNavGraph(
         // 22 Active Requests
         composable(ScreenRoutes.ACTIVE_REQUESTS) {
             ActiveRequestsScreen(
-                request = activeRequest,
+                viewModel = viewModel,
                 onCreateRequestClick = { navController.navigate(ScreenRoutes.EMERGENCY_FORM) },
                 onRequestDetailsClick = { navController.navigate(ScreenRoutes.REQUEST_TIMELINE) },
                 onNavigateBottom = { route -> navController.navigate(route) }
@@ -249,7 +457,9 @@ fun AppNavGraph(
         composable(ScreenRoutes.REQUEST_TIMELINE) {
             RequestTimelineScreen(
                 request = activeRequest,
+                viewModel = viewModel,
                 onViewAcceptedDonorClick = { navController.navigate(ScreenRoutes.DONOR_ACCEPTED) },
+                onNavigateToMap = { navController.navigate(ScreenRoutes.DONOR_MAP_VIEW) },
                 onBackClick = { navController.popBackStack() },
                 onNavigateBottom = { route -> navController.navigate(route) }
             )
@@ -257,8 +467,24 @@ fun AppNavGraph(
 
         // 24 Donor Accepted
         composable(ScreenRoutes.DONOR_ACCEPTED) {
+            val fallbackDonor = topDonor ?: Donor(
+                id = "demo_1",
+                name = "Karthik Ramanathan",
+                initials = "KR",
+                age = 28,
+                location = "T. Nagar, Chennai",
+                distanceKm = 1.8,
+                bloodGroup = "O+",
+                score = 96,
+                lastDonation = "3 mos ago",
+                phone = "+91 98401 23451",
+                bio = "Ready to donate in Chennai emergency",
+                isAvailable = true,
+                daysRested = 110
+            )
             DonorAcceptedScreen(
-                donor = topDonor,
+                donor = fallbackDonor,
+                viewModel = viewModel,
                 onCallDonorClick = { navController.navigate(ScreenRoutes.CONTACT_DONOR_SHEET) },
                 onOpenTimelineClick = { navController.navigate(ScreenRoutes.REQUEST_TIMELINE) },
                 onBackClick = { navController.popBackStack() },
@@ -270,7 +496,9 @@ fun AppNavGraph(
         composable(ScreenRoutes.DONOR_MAP_VIEW) {
             DonorMapViewScreen(
                 donor = topDonor,
+                viewModel = viewModel,
                 onViewProfileClick = { navController.navigate(ScreenRoutes.DONOR_PROFILE) },
+                onNavigateToTimeline = { navController.navigate(ScreenRoutes.REQUEST_TIMELINE) },
                 onBackClick = { navController.popBackStack() },
                 onNavigateBottom = { route -> navController.navigate(route) }
             )
@@ -278,35 +506,123 @@ fun AppNavGraph(
 
         // 26 Donor Profile
         composable(ScreenRoutes.DONOR_PROFILE) {
-            DonorProfileScreen(
-                donor = topDonor,
-                onContactDonorClick = { navController.navigate(ScreenRoutes.CONTACT_DONOR_SHEET) },
-                onBackClick = { navController.popBackStack() },
-                onNavigateBottom = { route -> navController.navigate(route) }
-            )
+            if (activeProfileDonor != null) {
+                DonorProfileScreen(
+                    donor = activeProfileDonor,
+                    onContactDonorClick = { navController.navigate(ScreenRoutes.CONTACT_DONOR_SHEET) },
+                    onBackClick = { navController.popBackStack() },
+                    onNavigateBottom = { route -> navController.navigate(route) }
+                )
+            } else {
+                navController.popBackStack()
+            }
         }
 
         // 27 Donor Dashboard
         composable(ScreenRoutes.DONOR_DASHBOARD) {
-            DonorDashboardScreen(
-                donorName = topDonor.name,
-                donorBloodGroup = topDonor.bloodGroup,
-                isAvailable = isDonorAvailable,
-                onToggleAvailable = { viewModel.toggleDonorAvailable(it) },
-                acceptedRequest = activeRequest,
-                onManageAlertsClick = { navController.navigate(ScreenRoutes.DONOR_ALERT_SETTINGS) },
-                onCheckEligibilityClick = { navController.navigate(ScreenRoutes.ELIGIBILITY_CHECKER) },
-                onRequestDetailsClick = { navController.navigate(ScreenRoutes.DONOR_ACCEPTED) },
-                onSettingsClick = { navController.navigate(ScreenRoutes.SETTINGS_HELP) },
-                onNavigateBottom = { route -> navController.navigate(route) }
-            )
+            val isDonor = userRole.equals("Donor", ignoreCase = true)
+            if (!isDonor) {
+                LaunchedEffect(Unit) {
+                    navController.navigate(ScreenRoutes.RECIPIENT_DASHBOARD) {
+                        popUpTo(ScreenRoutes.DONOR_DASHBOARD) { inclusive = true }
+                    }
+                }
+            } else {
+                val emergencyReqs by viewModel.donorEmergencyRequests.collectAsState()
+                val normalReqs by viewModel.donorNormalRequests.collectAsState()
+
+                LaunchedEffect(Unit) {
+                    viewModel.loadDonorDashboardRequests()
+                }
+
+                DonorDashboardScreen(
+                    donorName = userName,
+                    donorPhone = userPhone,
+                    donorBloodGroup = userBloodGroup,
+                    donorArea = userArea,
+                    isAvailable = isDonorAvailable,
+                    onToggleAvailable = { viewModel.toggleDonorAvailable(it) },
+                    acceptedRequest = activeRequest,
+                    emergencyRequests = emergencyReqs,
+                    normalRequests = normalReqs,
+                    onAcceptRequest = { req ->
+                        viewModel.acceptRequest()
+                        navController.navigate(ScreenRoutes.DONOR_ACCEPTED)
+                    },
+                    onRejectRequest = { req ->
+                        // Rejected/dismissed
+                    },
+                    onSwitchRoleClick = {
+                        viewModel.switchRole("Recipient", onSuccess = {
+                            navController.navigate(ScreenRoutes.RECIPIENT_DASHBOARD) {
+                                popUpTo(ScreenRoutes.DONOR_DASHBOARD) { inclusive = true }
+                            }
+                        })
+                    },
+                    onManageAlertsClick = { navController.navigate(ScreenRoutes.DONOR_ALERT_SETTINGS) },
+                    onCheckEligibilityClick = { navController.navigate(ScreenRoutes.ELIGIBILITY_CHECKER) },
+                    onAiBloodGuideClick = { navController.navigate(ScreenRoutes.AI_BLOOD_GUIDE) },
+                    onRequestDetailsClick = { navController.navigate(ScreenRoutes.DONOR_ACCEPTED) },
+                    onSettingsClick = {
+                        navController.navigate(ScreenRoutes.SETTINGS) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onSaveProfile = { name, phone, bloodGroup, area ->
+                        viewModel.updateProfile(name, bloodGroup, area, phone)
+                    },
+                    onNavigateBottom = { route -> navController.navigate(route) }
+                )
+            }
+        }
+
+        // 27b Recipient Dashboard
+        composable(ScreenRoutes.RECIPIENT_DASHBOARD) {
+            val isDonor = userRole.equals("Donor", ignoreCase = true)
+            if (isDonor) {
+                LaunchedEffect(Unit) {
+                    navController.navigate(ScreenRoutes.DONOR_DASHBOARD) {
+                        popUpTo(ScreenRoutes.RECIPIENT_DASHBOARD) { inclusive = true }
+                    }
+                }
+            } else {
+                RecipientDashboardScreen(
+                    recipientName = userName,
+                    recipientPhone = userPhone,
+                    recipientBloodGroup = userBloodGroup,
+                    recipientArea = userArea,
+                    activeRequest = activeRequest,
+                    onFindDonorsClick = { navController.navigate(ScreenRoutes.QUICK_SEARCH) },
+                    onFindHospitalsClick = { navController.navigate(ScreenRoutes.QUICK_SEARCH) },
+                    onCreateEmergencyClick = { navController.navigate(ScreenRoutes.EMERGENCY_FORM) },
+                    onCreateNormalClick = { navController.navigate(ScreenRoutes.NORMAL_FORM) },
+                    onAiBloodGuideClick = { navController.navigate(ScreenRoutes.AI_BLOOD_GUIDE) },
+                    onSwitchRoleClick = {
+                        viewModel.switchRole("Donor", onSuccess = {
+                            navController.navigate(ScreenRoutes.DONOR_DASHBOARD) {
+                                popUpTo(ScreenRoutes.RECIPIENT_DASHBOARD) { inclusive = true }
+                            }
+                        })
+                    },
+                    onTrackRequestClick = { navController.navigate(ScreenRoutes.ACTIVE_REQUESTS) },
+                    onSettingsClick = {
+                        navController.navigate(ScreenRoutes.SETTINGS) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onSaveProfile = { name, phone, bloodGroup, area ->
+                        viewModel.updateProfile(name, bloodGroup, area, phone)
+                    },
+                    onNavigateBottom = { route -> navController.navigate(route) }
+                )
+            }
         }
 
         // 28 Eligibility Checker
         composable(ScreenRoutes.ELIGIBILITY_CHECKER) {
             EligibilityCheckerScreen(
-                onReviewClick = { navController.navigate(ScreenRoutes.BLOOD_BANKS_HOSPITALS) },
-                onEditAnswersClick = { navController.popBackStack() },
+                viewModel = viewModel,
+                onReviewClick = { navController.navigate(ScreenRoutes.DONOR_DASHBOARD) },
                 onBackClick = { navController.popBackStack() },
                 onNavigateBottom = { route -> navController.navigate(route) }
             )
@@ -326,31 +642,106 @@ fun AppNavGraph(
         composable(ScreenRoutes.NOTIFICATIONS) {
             NotificationsScreen(
                 notifications = viewModel.notificationsList,
-                onSettingsClick = { navController.navigate(ScreenRoutes.SETTINGS_HELP) },
+                onSettingsClick = {
+                    navController.navigate(ScreenRoutes.SETTINGS) {
+                        launchSingleTop = true
+                    }
+                },
                 onBackClick = { navController.popBackStack() },
                 onNavigateBottom = { route -> navController.navigate(route) }
             )
         }
 
-        // 31 Blood Banks & Hospitals
+        // 31 Blood Banks & Hospitals (Redirected to Search Donors)
         composable(ScreenRoutes.BLOOD_BANKS_HOSPITALS) {
-            BloodBanksHospitalsScreen(
-                hospitals = viewModel.hospitalList,
+            SearchResultsScreen(
+                donors = donors,
+                bloodGroup = searchBloodGroup,
+                radiusKm = searchRadiusKm,
+                isLoading = isLoading,
+                errorMessage = donorSearchError,
+                locationError = locationError,
+                selectedSort = searchSort,
+                onSortChange = { newSort -> viewModel.loadDonors(sort = newSort) },
+                onRetry = { viewModel.loadDonors() },
+                onDonorClick = { donor ->
+                    viewModel.selectDonorForProfile(donor)
+                    navController.navigate(ScreenRoutes.DONOR_PROFILE)
+                },
+                onMapViewClick = { navController.navigate(ScreenRoutes.DONOR_MAP_VIEW) },
                 onBackClick = { navController.popBackStack() },
                 onNavigateBottom = { route -> navController.navigate(route) }
             )
         }
 
-        // 32 Settings & Help
-        composable(ScreenRoutes.SETTINGS_HELP) {
+        // 31b Find Nearby Donors
+        composable(ScreenRoutes.FIND_HOSPITALS) {
+            SearchResultsScreen(
+                donors = donors,
+                bloodGroup = searchBloodGroup,
+                radiusKm = searchRadiusKm,
+                isLoading = isLoading,
+                errorMessage = donorSearchError,
+                locationError = locationError,
+                selectedSort = searchSort,
+                onSortChange = { newSort -> viewModel.loadDonors(sort = newSort) },
+                onRetry = { viewModel.loadDonors() },
+                onDonorClick = { donor ->
+                    viewModel.selectDonorForProfile(donor)
+                    navController.navigate(ScreenRoutes.DONOR_PROFILE)
+                },
+                onMapViewClick = { navController.navigate(ScreenRoutes.DONOR_MAP_VIEW) },
+                onBackClick = { navController.popBackStack() },
+                onNavigateBottom = { route -> navController.navigate(route) }
+            )
+        }
+
+        // 32 Settings (Registered under both "settings" and "settings_help")
+        val renderSettingsScreen = @Composable {
             SettingsHelpScreen(
                 userName = userName,
                 userPhone = userPhone,
                 userBloodGroup = userBloodGroup,
-                onLogoutClick = { navController.navigate(ScreenRoutes.LOGIN) },
-                onBackClick = { navController.popBackStack() },
+                userArea = userArea,
+                userRole = userRole,
+                isDemoMode = isDemoMode,
+                onToggleDemoMode = { viewModel.toggleDemoMode(it) },
+                notificationsEnabled = notificationsEnabled,
+                onToggleNotifications = { viewModel.toggleNotifications(it) },
+                onLogoutClick = {
+                    viewModel.logout {
+                        navController.navigate(ScreenRoutes.LOGIN) {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    }
+                },
+                onBackClick = {
+                    if (!navController.popBackStack()) {
+                        navController.navigate(ScreenRoutes.HOME) {
+                            popUpTo(ScreenRoutes.HOME) { inclusive = true }
+                        }
+                    }
+                },
+                onSwitchRole = { nextRole ->
+                    viewModel.switchRole(nextRole, onSuccess = {
+                        val target = if (nextRole.equals("Donor", ignoreCase = true)) {
+                            ScreenRoutes.DONOR_DASHBOARD
+                        } else {
+                            ScreenRoutes.RECIPIENT_DASHBOARD
+                        }
+                        navController.navigate(target) {
+                            popUpTo(ScreenRoutes.SETTINGS) { inclusive = true }
+                        }
+                    })
+                },
+                onSaveProfile = { name, phone, bloodGroup, area ->
+                    viewModel.updateProfile(name, bloodGroup, area, phone)
+                },
                 onNavigateBottom = { route -> navController.navigate(route) }
             )
         }
+
+        composable(ScreenRoutes.SETTINGS) { renderSettingsScreen() }
+        composable(ScreenRoutes.SETTINGS_HELP) { renderSettingsScreen() }
     }
 }

@@ -1,4 +1,4 @@
-package com.example.blooddonorfinder3.ui.screens
+﻿package com.example.blooddonorfinder3.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -41,7 +41,6 @@ fun ContactDonorSheetScreen(
         ) {
             Column {
                 AppScreenHeader(
-                    screenNumberPrefix = "16",
                     title = "Contact donor",
                     onBackClick = onBackClick
                 )
@@ -100,7 +99,7 @@ fun ContactDonorSheetScreen(
                                         color = NeutralDark
                                     )
                                     Text(
-                                        text = "${donor.bloodGroup} · ${donor.distanceKm} km · available now",
+                                        text = "${donor.bloodGroup}  •  ${donor.distanceKm} km  •  available now",
                                         fontSize = 12.sp,
                                         color = NeutralMedium
                                     )

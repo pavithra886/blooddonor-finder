@@ -51,7 +51,7 @@ fun LockscreenNotificationScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "20 · NEARBY DONOR ALERT",
+                    text = "NEARBY DONOR ALERT",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White.copy(alpha = 0.7f),
@@ -132,7 +132,7 @@ fun LockscreenNotificationScreen(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "2 units · Manipal Hospital, HAL Road\n\n1.2 km away · within your 3 km alert area\nUrgent: needed today by 2:00 PM\n\nYour B+ group is compatible. Can you help?",
+                            text = "2 units · Chennai Hospital & Blood Bank\n\n1.2 km away · within your 3 km alert area\nUrgent: needed today by 2:00 PM\n\nYour B+ group is compatible. Can you help?",
                             fontSize = 13.sp,
                             color = NeutralMedium,
                             lineHeight = 18.sp

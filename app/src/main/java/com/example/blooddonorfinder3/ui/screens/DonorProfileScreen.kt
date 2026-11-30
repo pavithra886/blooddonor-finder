@@ -1,4 +1,4 @@
-package com.example.blooddonorfinder3.ui.screens
+﻿package com.example.blooddonorfinder3.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -46,7 +46,6 @@ fun DonorProfileScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             AppScreenHeader(
-                screenNumberPrefix = "26",
                 title = "Donor profile",
                 onBackClick = onBackClick,
                 trailingContent = {
@@ -95,7 +94,7 @@ fun DonorProfileScreen(
                     Spacer(modifier = Modifier.height(2.dp))
 
                     Text(
-                        text = "${donor.age} years · ${donor.location}",
+                        text = "${donor.age} years  •  ${donor.location}",
                         fontSize = 14.sp,
                         color = NeutralMedium
                     )
@@ -228,7 +227,7 @@ fun DonorProfileScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "“${donor.bio}”",
+                text = donor.bio,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 color = NeutralDark,

@@ -46,7 +46,6 @@ fun QuickSearchScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             AppScreenHeader(
-                screenNumberPrefix = "10",
                 title = "Quick search",
                 onBackClick = onBackClick
             )
@@ -94,11 +93,11 @@ fun QuickSearchScreen(
             )
 
             OutlinedTextField(
-                value = "Indiranagar, Bengaluru",
+                value = "Chennai, Tamil Nadu",
                 onValueChange = {},
                 readOnly = true,
                 singleLine = true,
-                trailingIcon = { Text("⌄", fontSize = 18.sp, color = NeutralMedium) },
+                trailingIcon = { Text("📍", fontSize = 18.sp, color = NeutralMedium) },
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -127,7 +126,7 @@ fun QuickSearchScreen(
             Slider(
                 value = radiusValue,
                 onValueChange = { radiusValue = it },
-                valueRange = 1f..10f,
+                valueRange = 1f..50f,
                 colors = SliderDefaults.colors(
                     thumbColor = BloodRedPrimary,
                     activeTrackColor = BloodRedPrimary,
@@ -140,7 +139,7 @@ fun QuickSearchScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(text = "1 km", fontSize = 12.sp, color = NeutralMedium)
-                Text(text = "10 km", fontSize = 12.sp, color = NeutralMedium)
+                Text(text = "50 km", fontSize = 12.sp, color = NeutralMedium)
             }
 
             Spacer(modifier = Modifier.height(20.dp))

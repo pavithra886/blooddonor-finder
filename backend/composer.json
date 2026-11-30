@@ -1,0 +1,21 @@
+{
+  "name": "blooddonor/backend",
+  "description": "Production REST API backend for Blood Donor Finder",
+  "type": "project",
+  "license": "MIT",
+  "require": {
+    "php": "^8.1 || ^8.2 || ^8.3",
+    "ext-pdo": "*",
+    "ext-json": "*"
+  },
+  "suggest": {
+    "kreait/firebase-php": "For verifying Firebase Auth tokens directly via Google Public Keys",
+    "vlucas/phpdotenv": "For loading .env file automatically in development"
+  },
+  "autoload": {
+    "psr-4": {
+      "BloodDonor\\": "src/"
+    }
+  }
+}
+

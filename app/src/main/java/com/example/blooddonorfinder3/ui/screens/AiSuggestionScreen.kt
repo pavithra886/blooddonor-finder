@@ -1,4 +1,4 @@
-package com.example.blooddonorfinder3.ui.screens
+﻿package com.example.blooddonorfinder3.ui.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -21,7 +21,7 @@ import com.example.blooddonorfinder3.ui.theme.*
 
 @Composable
 fun AiSuggestionScreen(
-    topDonor: Donor,
+    topDonor: Donor?,
     donors: List<Donor>,
     onScoreBreakdownClick: () -> Unit,
     onNotifyNearbyClick: () -> Unit,
@@ -46,13 +46,12 @@ fun AiSuggestionScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             AppScreenHeader(
-                screenNumberPrefix = "13",
                 title = "AI match suggestions",
                 onBackClick = onBackClick
             )
 
             Text(
-                text = "#BL1042 · B+ · 2 units · Manipal Hospital",
+                text = "#BL1042  •  B+  •  2 units  •  Manipal Hospital",
                 fontSize = 13.sp,
                 color = NeutralMedium,
                 modifier = Modifier.padding(bottom = 16.dp)
@@ -70,7 +69,7 @@ fun AiSuggestionScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CircularScoreView(
-                        score = topDonor.score,
+                        score = topDonor?.score ?: 0,
                         maxScore = 100,
                         size = 84.dp
                     )
@@ -79,7 +78,7 @@ fun AiSuggestionScreen(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "${topDonor.name.split(" ").first()} is your top match",
+                            text = "${(topDonor?.name ?: "").split(" ").first()} is your top match",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = NeutralDark
@@ -88,7 +87,7 @@ fun AiSuggestionScreen(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         Text(
-                            text = "Compatible ${topDonor.bloodGroup} group, ${topDonor.distanceKm} km away, rested over ${topDonor.daysRested} days.",
+                            text = "Compatible ${topDonor?.bloodGroup ?: ""} group, ${topDonor?.distanceKm ?: ""} km away, rested over ${topDonor?.daysRested ?: ""} days.",
                             fontSize = 13.sp,
                             color = NeutralMedium,
                             lineHeight = 18.sp

@@ -1,0 +1,186 @@
+{
+  "info": {
+    "name": "Blood Donor Finder API Collection",
+    "_postman_id": "b78b0f71-2b6d-4b9e-9988-12a45c7e8910",
+    "description": "Comprehensive Postman collection for all 32 screens of Blood Donor Finder REST API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost/blooddonorfinder3/backend/public",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Authentication",
+      "item": [
+        {
+          "name": "Verify Phone OTP (Screen 06)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"+91 98765 43210\",\n  \"code\": \"482617\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/auth/verify" }
+          }
+        },
+        {
+          "name": "Email Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Meera Nair\",\n  \"email\": \"meera@example.com\",\n  \"phone\": \"+91 98765 43210\",\n  \"password\": \"password123\",\n  \"blood_group\": \"B+\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/auth/email-register" }
+          }
+        },
+        {
+          "name": "Email Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"meera@example.com\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/auth/email-login" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Profile & Home",
+      "item": [
+        {
+          "name": "Get Profile (Screen 32)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/me" }
+          }
+        },
+        {
+          "name": "Get Home Feed (Screen 09)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/home" }
+          }
+        },
+        {
+          "name": "Register Profile (Screen 07)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Meera Nair\",\n  \"age\": 29,\n  \"gender\": \"Female\",\n  \"blood_group\": \"B+\",\n  \"area_name\": \"Indiranagar, Bengaluru\",\n  \"current_role\": \"Recipient\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/me/register-profile" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Donor Search & AI Matching",
+      "item": [
+        {
+          "name": "Search Donors (Screen 11)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/donors/search?blood_group=B+&radius_km=5&include_compatible=true&sort=best"
+            }
+          }
+        },
+        {
+          "name": "Run AI Match for Request (Screens 13-14)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/requests/1/match" }
+          }
+        },
+        {
+          "name": "Get Score Breakdown (Screen 14)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/requests/1/matches/2/breakdown" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Geofence & Requests",
+      "item": [
+        {
+          "name": "Create Blood Request (Screen 12)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"blood_group\": \"B+\",\n  \"units\": 2,\n  \"hospital_name\": \"Manipal Hospital, HAL Road\",\n  \"needed_by\": \"Today, 2:00 PM\",\n  \"urgency\": \"URGENT\",\n  \"contact_phone\": \"+91 98765 43210\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/requests" }
+          }
+        },
+        {
+          "name": "Broadcast Geofence Alert (Screen 17-18)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"radius_km\": 3.0\n}"
+            },
+            "url": { "raw": "{{base_url}}/requests/1/geofence-notify" }
+          }
+        },
+        {
+          "name": "Get User Geofences for Phone Sync",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/me/geofences" }
+          }
+        }
+      ]
+    }
+  ]
+}
+

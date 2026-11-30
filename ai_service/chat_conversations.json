@@ -1,0 +1,975 @@
+{
+  "chat_5c3a6f9ca8fe": {
+    "id": "chat_5c3a6f9ca8fe",
+    "title": "What is o+ blood?",
+    "created_at": "2026-11-23T05:04:04.923283Z",
+    "updated_at": "2026-11-23T05:04:28.106674Z",
+    "messages": [
+      {
+        "id": "msg_e35657a5",
+        "role": "user",
+        "content": "What is O+ blood?",
+        "timestamp": "2026-11-23T05:04:04.923736Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_1a72a96c",
+        "role": "model",
+        "content": "🅾️➕ **O Positive (O+) Blood Group Overview**\n\n• **Can O+ donate to everyone?** **No.** O-positive is not a universal donor for all blood types. O-positive red blood cells carry the **Rh antigen (D protein)**, which means they cannot be given to Rh-negative individuals (O-, A-, B-, AB-) because it can trigger an immune antibody response.\n• **Who can O+ donate red cells to?**\n  - **O Positive (O+)**\n  - **A Positive (A+)**\n  - **B Positive (B+)**\n  - **AB Positive (AB+)**\n  Because approximately 85% to 90% of hospital patients are Rh-positive, O+ is in exceptionally high daily clinical demand.\n\n• **Who can an O+ recipient receive blood from?**\n  O+ patients have anti-A and anti-B antibodies in their plasma, so they can **only** receive red cells from:\n  - **O Positive (O+)**\n  - **O Negative (O-)**\n\n**Source**: *NBTC Standards for Blood Banks & Blood Transfusion Services.*",
+        "timestamp": "2026-11-23T05:04:04.926456Z",
+        "disclaimer": "⚠️ Medical Safety Notice: AI Blood Guide provides educational information only. It cannot diagnose diseases, determine personal donor eligibility, or replace doctors and blood bank professionals. In a medical emergency, call 112 / 108 or proceed to the nearest emergency department.",
+        "is_emergency": false,
+        "sources": [
+          "NBTC Blood Group Compatibility Chart",
+          "WHO Guidelines"
+        ],
+        "suggested_followups": [
+          "What about O- negative blood?",
+          "Can O+ donate to everyone?",
+          "What is the Rh factor?"
+        ]
+      },
+      {
+        "id": "msg_c084611d",
+        "role": "user",
+        "content": "Can they donate to everyone?",
+        "timestamp": "2026-11-23T05:04:16.801840Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_653eb445",
+        "role": "model",
+        "content": "🅾️➕ **Can O+ Donate Blood to Everyone? No.**\n\nA common misconception is that all 'O' blood types can donate to everyone. While O-negative (O-) is the universal red blood cell donor, **O-positive (O+) cannot donate to everyone**:\n\n• **Why?** O-positive red blood cells have the **Rh(D) protein** on their surface. If given to an Rh-negative person (O-, A-, B-, AB-), their immune system can produce antibodies that attack the transfused cells.\n• **Who can O+ donate red cells to?**\n  - **O Positive (O+)**\n  - **A Positive (A+)**\n  - **B Positive (B+)**\n  - **AB Positive (AB+)**\n\nBecause ~85% to 90% of the population is Rh-positive, O+ blood is in exceptionally high daily clinical demand in hospital emergency rooms.\n\n**Source**: *National Blood Transfusion Council (NBTC) & WHO Transfusion Safety.*",
+        "timestamp": "2026-11-23T05:04:16.805092Z",
+        "disclaimer": "⚠️ Medical Safety Notice: AI Blood Guide provides educational information only. It cannot diagnose diseases, determine personal donor eligibility, or replace doctors and blood bank professionals. In a medical emergency, call 112 / 108 or proceed to the nearest emergency department.",
+        "is_emergency": false,
+        "sources": [
+          "NBTC Blood Group Compatibility Chart",
+          "WHO Guidelines"
+        ],
+        "suggested_followups": [
+          "What about O- negative blood?",
+          "Can O+ donate to everyone?",
+          "What is the Rh factor?"
+        ]
+      },
+      {
+        "id": "msg_881b92b2",
+        "role": "user",
+        "content": "What about O-?",
+        "timestamp": "2026-11-23T05:04:28.103485Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_257ec1d4",
+        "role": "model",
+        "content": "🅾️➖ **Comparison: O-Negative (O-) vs. O-Positive (O+)**\n\nUnderstanding the difference between O+ and O- is essential in clinical emergency care:\n\n1. **Antigen Profile**:\n   - **O-**: Lacks A, B, and Rh antigens. Has no surface proteins for an immune system to attack.\n   - **O+**: Lacks A and B antigens, but **possesses the Rh antigen**.\n\n2. **Donor Range (Red Cells)**:\n   - **O- is the True Universal Donor**: Can safely be transfused into **all 8 blood types** during life-threatening trauma before cross-matching.\n   - **O+**: Can only donate to Rh-positive types (O+, A+, B+, AB+).\n\n3. **Receiving Blood**:\n   - **O- patients can ONLY receive O- blood**.\n   - **O+ patients can receive both O+ and O- blood**.\n\n**Source**: *WHO Blood Transfusion Guidelines.*",
+        "timestamp": "2026-11-23T05:04:28.106674Z",
+        "disclaimer": "⚠️ Medical Safety Notice: AI Blood Guide provides educational information only. It cannot diagnose diseases, determine personal donor eligibility, or replace doctors and blood bank professionals. In a medical emergency, call 112 / 108 or proceed to the nearest emergency department.",
+        "is_emergency": false,
+        "sources": [
+          "WHO Blood Safety & Transfusion",
+          "NBTC India Clinical Transfusion"
+        ],
+        "suggested_followups": [
+          "What about O- negative blood?",
+          "Can O+ donate to everyone?",
+          "What is the Rh factor?"
+        ]
+      }
+    ]
+  },
+  "chat_ed603bf54dce": {
+    "id": "chat_ed603bf54dce",
+    "title": "What is the factor",
+    "created_at": "2026-11-23T05:15:02.966119Z",
+    "updated_at": "2026-11-23T05:17:10.389074Z",
+    "messages": [
+      {
+        "id": "msg_31e707e5",
+        "role": "user",
+        "content": "what is the factor",
+        "timestamp": "2026-11-23T05:15:02.966727Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_9a582a96",
+        "role": "model",
+        "content": "👋 **Hello! I am your AI Blood Guide.**\n\nI am specialized in the **human blood system**, blood groups, donor eligibility, compatibility charts, and donation guidelines.\n\nI cannot answer questions about general topics outside blood donation and healthcare. Please feel free to ask me anything about:\n• The 8 blood groups and Rh factor\n• Who can donate to whom\n• Tattoos, medications, and eligibility rules\n• Pre-donation diet and post-donation recovery",
+        "timestamp": "2026-11-23T05:15:02.967294Z",
+        "disclaimer": "⚠️ Medical Safety Notice: AI Blood Guide provides educational information only. It cannot diagnose diseases, determine personal donor eligibility, or replace doctors and blood bank professionals. In a medical emergency, call 112 / 108 or proceed to the nearest emergency department.",
+        "is_emergency": false,
+        "sources": [
+          "WHO Blood Education"
+        ],
+        "suggested_followups": [
+          "What are the 8 blood groups?",
+          "What is O+ blood?",
+          "Can I donate blood if I have a tattoo?"
+        ]
+      },
+      {
+        "id": "msg_e7ab6763",
+        "role": "user",
+        "content": "Can I donate blood if I have a tattoo?",
+        "timestamp": "2026-11-23T05:16:09.471436Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_a44b1553",
+        "role": "model",
+        "content": "💉 **Can You Donate Blood If You Have a Tattoo? Yes, with a waiting period.**\n\nYou can certainly donate blood after getting a tattoo or body piercing, provided you complete the mandatory deferral period:\n\n• **Waiting Period**: You must wait **6 months** (as per updated NBTC 2020 guidelines) to **12 months** from the date of the procedure.\n• **Medical Reason**: Tattooing and piercing needles puncture the skin, posing a potential risk of bloodborne viral exposure (Hepatitis B, Hepatitis C, HIV). The 6-month deferral guarantees that any hypothetical viral incubation period has elapsed, ensuring diagnostic tests at the blood bank are 100% accurate.\n• **Condition**: The tattoo site must be completely healed without any localized inflammation or infection.\n\n**Source**: *NBTC Criteria for Blood Donor Selection & Referral.*",
+        "timestamp": "2026-11-23T05:16:09.474694Z",
+        "disclaimer": "⚠️ Medical Safety Notice: AI Blood Guide provides educational information only. It cannot diagnose diseases, determine personal donor eligibility, or replace doctors and blood bank professionals. In a medical emergency, call 112 / 108 or proceed to the nearest emergency department.",
+        "is_emergency": false,
+        "sources": [
+          "NBTC Blood Donor Selection & Referral",
+          "WHO Blood Deferral Guidelines"
+        ],
+        "suggested_followups": [
+          "What is the minimum weight to donate blood?",
+          "How often can I donate blood?",
+          "What should I eat before donating blood?"
+        ]
+      },
+      {
+        "id": "msg_5ed4ae88",
+        "role": "user",
+        "content": "I have a allergy which is combined with my blood can i donate",
+        "timestamp": "2026-11-23T05:17:10.386275Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_60702270",
+        "role": "model",
+        "content": "🅾️➕ **O Positive (O+) Blood Group Overview**\n\n• **Can O+ donate to everyone?** **No.** O-positive is not a universal donor for all blood types. O-positive red blood cells carry the **Rh antigen (D protein)**, which means they cannot be given to Rh-negative individuals (O-, A-, B-, AB-) because it can trigger an immune antibody response.\n• **Who can O+ donate red cells to?**\n  - **O Positive (O+)**\n  - **A Positive (A+)**\n  - **B Positive (B+)**\n  - **AB Positive (AB+)**\n  Because approximately 85% to 90% of hospital patients are Rh-positive, O+ is in exceptionally high daily clinical demand.\n\n• **Who can an O+ recipient receive blood from?**\n  O+ patients have anti-A and anti-B antibodies in their plasma, so they can **only** receive red cells from:\n  - **O Positive (O+)**\n  - **O Negative (O-)**\n\n**Source**: *NBTC Standards for Blood Banks & Blood Transfusion Services.*",
+        "timestamp": "2026-11-23T05:17:10.389074Z",
+        "disclaimer": "⚠️ Medical Safety Notice: AI Blood Guide provides educational information only. It cannot diagnose diseases, determine personal donor eligibility, or replace doctors and blood bank professionals. In a medical emergency, call 112 / 108 or proceed to the nearest emergency department.",
+        "is_emergency": false,
+        "sources": [
+          "NBTC Blood Group Compatibility Chart",
+          "WHO Guidelines"
+        ],
+        "suggested_followups": [
+          "What are the 8 blood groups?",
+          "What is the Rh factor?",
+          "Who can donate O+ blood?",
+          "Can I donate blood if I have a tattoo?"
+        ]
+      }
+    ]
+  },
+  "chat_e19640e35051": {
+    "id": "chat_e19640e35051",
+    "title": "What are the eight blood...",
+    "created_at": "2026-11-23T05:29:03.427218Z",
+    "updated_at": "2026-11-23T05:29:03.470584Z",
+    "messages": [
+      {
+        "id": "msg_3b1fa5f5",
+        "role": "user",
+        "content": "What are the eight blood groups?",
+        "timestamp": "2026-11-23T05:29:03.431882Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_df89fb7d",
+        "role": "model",
+        "content": "🩸 **The 8 Human Blood Groups & ABO System**\n\nHuman blood is classified into 8 primary groups determined by the **ABO System** and the **Rh (Rhesus) System**:\n\n1. **O Positive (O+)**: Most prevalent blood group globally (~38% worldwide, ~40% in India). Has no A or B antigens, but possesses the Rh factor. Can donate red cells to O+, A+, B+, and AB+ recipients.\n2. **O Negative (O-)**: The **Universal Red Blood Cell Donor** (~7% globally, ~1.5% in South Asia). Lacks A, B, and Rh antigens. In acute emergency trauma where a patient's blood type is unknown, O- red blood cells can be safely transfused to any patient.\n3. **A Positive (A+)**: Second most common type (~34%). Has A and Rh antigens. Can donate red cells to A+ and AB+ recipients.\n4. **A Negative (A-)**: Has only the A antigen (~6%). Can donate red cells to A+, A-, AB+, and AB- recipients.\n5. **B Positive (B+)**: Very common in India and South Asia (~30-33%). Has B and Rh antigens. Can donate red cells to B+ and AB+ recipients.\n6. **B Negative (B-)**: Rare group (~1.5-2%). Has only B antigen. Can donate red cells to B+, B-, AB+, and AB- recipients.\n7. **AB Positive (AB+)**: The **Universal Red Blood Cell Recipient** (~3-4%). Has A, B, and Rh antigens. Can safely receive red blood cells from all 8 blood groups. Also the **Universal Plasma Donor**.\n8. **AB Negative (AB-)**: The rarest major blood group (<1% of population). Has A and B antigens but lacks Rh. Can receive red cells from all negative groups (O-, A-, B-, AB-).\n\n**Source**: *World Health Organization (WHO) Blood Transfusion Safety & NBTC Guidelines.*",
+        "timestamp": "2026-11-23T05:29:03.432529Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "WHO Blood Safety & Transfusion",
+          "NBTC National Guidelines"
+        ],
+        "suggested_followups": [
+          "What are the 8 blood groups?",
+          "What is the Rh factor?",
+          "Who can donate O+ blood?",
+          "Can I donate blood if I have a tattoo?"
+        ]
+      },
+      {
+        "id": "msg_337063c6",
+        "role": "user",
+        "content": "What is O+ blood?",
+        "timestamp": "2026-11-23T05:29:03.435557Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_e947a86b",
+        "role": "model",
+        "content": "🔬 **Blood System Inquiry**\n\nBased on verified blood transfusion and haematology guidelines from WHO and NBTC, I do not have specific clinical data to answer that exact question.\n\nTo ensure your safety and receive personalized guidance, please consult a qualified physician or a medical officer at your nearest licensed blood bank.\n\nFeel free to ask about blood groups, Rh factor, donation eligibility, or after-donation recovery!",
+        "timestamp": "2026-11-23T05:29:03.436599Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "WHO & NBTC Standards"
+        ],
+        "suggested_followups": [
+          "What are the 8 blood groups?",
+          "Who is eligible to donate blood?",
+          "What should I eat before blood donation?"
+        ]
+      },
+      {
+        "id": "msg_815a1e75",
+        "role": "user",
+        "content": "Can they donate to everyone?",
+        "timestamp": "2026-11-23T05:29:03.439554Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_20f76d86",
+        "role": "model",
+        "content": "🅾️➕ **O Positive (O+) Blood Group Compatibility**\n\n• **Can O+ donate to everyone?** **No.** O-positive is not a universal donor for all blood types. O-positive red blood cells carry the **Rh(D) protein**, which means they cannot be given to Rh-negative individuals (O-, A-, B-, AB-) because it can trigger an immune antibody response.\n\n• **Who can O+ donate red cells to?**\n  - **O Positive (O+)**\n  - **A Positive (A+)**\n  - **B Positive (B+)**\n  - **AB Positive (AB+)**\n  Because ~85% to 90% of hospital patients are Rh-positive, O+ blood is in exceptionally high daily clinical demand in hospital emergency rooms.\n\n• **Who can an O+ recipient receive blood from?**\n  O+ patients have anti-A and anti-B antibodies in their plasma, so they can **only** receive red cells from:\n  - **O Positive (O+)**\n  - **O Negative (O-)**\n\n**Source**: *NBTC Standards for Blood Banks & Blood Transfusion Services.*",
+        "timestamp": "2026-11-23T05:29:03.440360Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "NBTC Blood Group Compatibility Chart",
+          "WHO Guidelines"
+        ],
+        "suggested_followups": [
+          "What about O- negative blood?",
+          "Can O+ donate to everyone?",
+          "What is the Rh factor?"
+        ]
+      },
+      {
+        "id": "msg_1090f0f6",
+        "role": "user",
+        "content": "What about O-?",
+        "timestamp": "2026-11-23T05:29:03.443100Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_ed5c6941",
+        "role": "model",
+        "content": "🔬 **Blood System Inquiry**\n\nBased on verified blood transfusion and haematology guidelines from WHO and NBTC, I do not have specific clinical data to answer that exact question.\n\nTo ensure your safety and receive personalized guidance, please consult a qualified physician or a medical officer at your nearest licensed blood bank.\n\nFeel free to ask about blood groups, Rh factor, donation eligibility, or after-donation recovery!",
+        "timestamp": "2026-11-23T05:29:03.443833Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "WHO & NBTC Standards"
+        ],
+        "suggested_followups": [
+          "What are the 8 blood groups?",
+          "Who is eligible to donate blood?",
+          "What should I eat before blood donation?"
+        ]
+      },
+      {
+        "id": "msg_89e80c8b",
+        "role": "user",
+        "content": "What happens after donating blood?",
+        "timestamp": "2026-11-23T05:29:03.446570Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_7c7f2632",
+        "role": "model",
+        "content": "🩹 **What Happens After Donating Blood & Post-Donation Care**\n\nDonating 350-450 mL of blood removes less than 10% of your body's total blood volume. Your body starts replenishing immediately:\n\n• **Internal Biological Recovery**:\n  - **Plasma (fluid volume)**: Restored within **24 to 48 hours** through fluid intake.\n  - **Platelets & White Cells**: Restored within **48 to 72 hours**.\n  - **Red Blood Cells & Iron**: Fully regenerated by the bone marrow within **4 to 6 weeks**.\n\n• **Essential After-Care Rules**:\n  1. **Rest**: Relax in the observation area for **10 to 15 minutes** and enjoy the provided juice/refreshments.\n  2. **Bandage**: Keep the adhesive bandage on the venipuncture site for at least **4 to 6 hours** to prevent bruising.\n  3. **No Heavy Lifting**: Do not lift heavy weights, perform strenuous gym workouts, or strain the donation arm for **24 hours**.\n  4. **Hydrate**: Drink an extra 4 to 6 glasses of water over the next 24 hours.\n  5. **If You Feel Dizzy**: Sit down immediately and place your head between your knees, or lie down with your legs elevated until the sensation subsides.\n  6. **Avoid Smoking & Alcohol**: No smoking for 2 hours; no alcohol for 24 hours.\n\n**Source**: *NBTC Post-Donation Care and Adverse Donor Reactions Protocol.*",
+        "timestamp": "2026-11-23T05:29:03.447383Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "NBTC Post-Donation Protocols",
+          "WHO Transfusion Safety"
+        ],
+        "suggested_followups": [
+          "What should I eat before blood donation?",
+          "How much water should I drink after donating?",
+          "What are the health benefits of donating blood?"
+        ]
+      },
+      {
+        "id": "msg_19c1f87c",
+        "role": "user",
+        "content": "Can I donate blood if I have a tattoo?",
+        "timestamp": "2026-11-23T05:29:03.450199Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_abf96021",
+        "role": "model",
+        "content": "💉 **Temporary Deferral Guidelines (When to Wait Before Donating)**\n\n• **Tattoos & Piercings**:\n  - **Rule**: Must wait **6 months** (NBTC 2020 updated guidelines) to **12 months** after getting a tattoo, cosmetic piercing, microblading, or acupuncture.\n  - **Medical Reason**: Piercing and tattooing break the skin barrier and carry potential risk of bloodborne viral transmissions (Hepatitis B, C, HIV). The waiting period ensures that any hypothetical viral incubation window has passed so blood bank testing is 100% conclusive.\n\n• **Dental Procedures**:\n  - Cleaning, scaling, or minor fillings: Wait **24 to 72 hours**.\n  - Tooth extraction, root canal, or oral surgery: Wait **7 to 14 days** until full recovery and completion of antibiotics.\n\n• **Antibiotics & Infections**:\n  - Wait at least **7 to 14 days** after completing antibiotic treatment and being fully symptom-free.\n\n• **Alcohol Consumption**:\n  - Must avoid alcohol for at least **24 hours** before donating.\n\n• **Vaccinations**:\n  - COVID-19 / Flu mRNA or inactivated vaccines: Wait **48 hours to 14 days** if feeling healthy.\n  - Live attenuated vaccines (MMR, Yellow Fever): Wait **4 weeks**.\n  - Rabies vaccine (post animal bite): Wait **1 year**.\n\n**Source**: *NBTC National Guidelines for Blood Donor Selection.*",
+        "timestamp": "2026-11-23T05:29:03.451009Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "NBTC Blood Donor Selection",
+          "WHO Deferral Standards"
+        ],
+        "suggested_followups": [
+          "Can I donate if I have a body piercing?",
+          "How often can I donate blood?",
+          "What is the minimum weight to donate blood?"
+        ]
+      },
+      {
+        "id": "msg_480bb7e5",
+        "role": "user",
+        "content": "What is haemoglobin?",
+        "timestamp": "2026-11-23T05:29:03.454267Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_2f439386",
+        "role": "model",
+        "content": "🔬 **What is Haemoglobin (Hb) & Why Does It Matter for Donation?**\n\n**Haemoglobin** is an iron-rich globular protein located inside red blood cells. It carries oxygen from your lungs to your muscles, heart, and brain, while carrying carbon dioxide back to the lungs.\n\n• **Minimum Level Required for Blood Donation**:\n  - **12.5 g/dL (grams per decilitre)** for both male and female donors (as per NBTC and WHO standards).\n  - Normal biological ranges: Men (13.5 to 17.5 g/dL), Women (12.0 to 15.5 g/dL).\n\n• **Why 12.5 g/dL is Required**:\n  Donating a unit of blood temporarily lowers your haemoglobin by approximately 1.0 g/dL. Enforcing the 12.5 g/dL cutoff ensures that the donor will not become anemic post-donation.\n\n• **How to Boost Haemoglobin Naturally**:\n  - Dark green leafy vegetables (spinach, moringa, fenugreek).\n  - Legumes and pulses (chickpeas, kidney beans, dal).\n  - Dried fruits and seeds (dates, raisins, pumpkin seeds, jaggery).\n  - Poultry, fish, and eggs for high-bioavailability heme iron.\n  - Pair iron-rich foods with **Vitamin C** (oranges, lemon, amla) for maximum absorption.\n\n**Source**: *WHO Haemoglobin Concentrations for the Diagnosis of Anemia & NBTC Screening Rules.*",
+        "timestamp": "2026-11-23T05:29:03.455160Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "WHO Anemia Guidelines",
+          "NBTC Donor Screening Standards"
+        ],
+        "suggested_followups": [
+          "What foods increase haemoglobin quickly?",
+          "What is the minimum Hb level to donate?",
+          "What happens after donating blood?"
+        ]
+      },
+      {
+        "id": "msg_6638dcb0",
+        "role": "user",
+        "content": "How often can I donate blood?",
+        "timestamp": "2026-11-23T05:29:03.458069Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_635b7faa",
+        "role": "model",
+        "content": "🗓️ **Blood Donation Frequency & Waiting Periods**\n\nThe safe interval between donations is strictly regulated to protect donor iron reserves:\n\n• **Whole Blood Donation**:\n  - **Men**: Can donate every **90 days (3 months)**, up to **4 times per calendar year**.\n  - **Women**: Can donate every **120 days (4 months)**, up to **3 times per calendar year**. The longer interval protects women from iron deficiency and depleted ferritin due to regular monthly menstrual blood loss.\n\n• **Platelet / Apheresis Donation (Plateletpheresis)**:\n  - Can donate every **14 days (2 weeks)**, up to a maximum of **24 times per year**.\n  - Since only platelets and a small amount of plasma are collected while red blood cells are returned to the donor, red cell loss is negligible.\n\n• **Double Red Cell Donation**:\n  - Requires a waiting period of **180 days (6 months)**.\n\n**Source**: *National Blood Transfusion Council (NBTC) Criteria for Donor Selection.*",
+        "timestamp": "2026-11-23T05:29:03.458931Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "NBTC National Guidelines",
+          "WHO Donor Deferral Standards"
+        ],
+        "suggested_followups": [
+          "Why do women wait 4 months between donations?",
+          "How often can platelets be donated?",
+          "What happens after donating blood?"
+        ]
+      },
+      {
+        "id": "msg_81e37973",
+        "role": "user",
+        "content": "What should I eat before blood donation?",
+        "timestamp": "2026-11-23T05:29:03.461834Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_90c9bc02",
+        "role": "model",
+        "content": "🥗 **What to Eat & Drink Before Blood Donation**\n\nProper pre-donation preparation ensures you feel energetic and prevents fainting or lightheadedness:\n\n• **Hydration (Most Critical)**:\n  - Drink **500 mL (2 tall glasses)** of water or natural fruit juice 15 to 30 minutes before donation.\n  - Stay well-hydrated over the preceding 24 hours. Hydration expands plasma volume and maintains blood pressure.\n\n• **Pre-Donation Meal**:\n  - **Do NOT donate on an empty stomach.** Eat a wholesome meal 2 to 3 hours before donation.\n  - Focus on **iron-rich foods**: lentils (dal), spinach, beans, raisins, pomegranate, beetroot, whole grain bread, and eggs/chicken.\n  - Pair iron foods with **Vitamin C** (oranges, lemon, amla) for enhanced iron absorption.\n\n• **Foods to Avoid**:\n  - **Avoid high-fat or greasy meals** (deep-fried foods, fast food, heavy creams) for 12 hours prior. High fat produces lipemic plasma, which interferes with viral testing and can make blood unusable.\n  - Avoid caffeinated energy drinks right before donating.\n  - Do **not** smoke for at least 2 hours before donation.\n\n**Source**: *WHO Guidelines on Assessing Donor Suitability for Blood Donation.*",
+        "timestamp": "2026-11-23T05:29:03.462714Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "WHO Blood Safety & Donor Care",
+          "NBTC Donor Education Manual"
+        ],
+        "suggested_followups": [
+          "What should I do right after donating blood?",
+          "Can I donate on an empty stomach?",
+          "How much water should I drink before donating?"
+        ]
+      },
+      {
+        "id": "msg_8e856194",
+        "role": "user",
+        "content": "Is it safe?",
+        "timestamp": "2026-11-23T05:29:03.465563Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_ad6b084e",
+        "role": "model",
+        "content": "💡 **Debunking Common Blood Donation Myths**\n\n• **Myth 1: 'Donating blood makes you physically weak or damages immunity.'**\n  - **Medical Fact**: No. An adult has 4.5 to 5.5 litres of blood. A donation is only ~350-450 mL (less than 10%). Your bone marrow actively produces new cells, replacing plasma within 24-48 hours.\n\n• **Myth 2: 'You can contract HIV or hepatitis by donating blood.'**\n  - **Medical Fact**: Completely impossible. Every blood collection uses a brand-new, sterile, sealed, disposable needle and bag set that is opened in front of you and incinerated after a single use.\n\n• **Myth 3: 'Blood donation is painful.'**\n  - **Medical Fact**: You will only feel a momentary mild pinch when the sterile needle is inserted. The actual blood collection takes only 7 to 10 minutes and is virtually painless.\n\n• **Myth 4: 'Smokers or vegetarians cannot donate.'**\n  - **Medical Fact**: Vegetarians can donate provided their haemoglobin is ≥12.5 g/dL. Smokers can donate as long as they abstain from smoking 2 hours before and after donation.\n\n• **Myth 5: 'Women cannot donate blood.'**\n  - **Medical Fact**: Women can safely donate blood every 120 days (4 months) provided they meet the standard weight (≥45 kg) and haemoglobin (≥12.5 g/dL) criteria, and are not currently pregnant or breastfeeding.\n\n**Source**: *WHO 10 Facts on Blood Transfusion & NBTC Public Awareness Guidelines.*",
+        "timestamp": "2026-11-23T05:29:03.466423Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "WHO Blood Safety Facts",
+          "NBTC Educational Resources"
+        ],
+        "suggested_followups": [
+          "What are the 8 blood groups?",
+          "What is the Rh factor?",
+          "Who can donate O+ blood?",
+          "Can I donate blood if I have a tattoo?"
+        ]
+      },
+      {
+        "id": "msg_41e3b021",
+        "role": "user",
+        "content": "Can you write a python script for sorting an array?",
+        "timestamp": "2026-11-23T05:29:03.467362Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_cf388117",
+        "role": "model",
+        "content": "👋 **Hello! I am your AI Blood Guide.**\n\nI am specialized in the **human blood system**, blood groups, donor eligibility, compatibility charts, and donation guidelines.\n\nI cannot answer questions about general topics outside blood donation and healthcare. Please feel free to ask me anything about:\n• The 8 blood groups and Rh factor\n• Who can donate to whom\n• Tattoos, medications, and eligibility rules\n• Pre-donation diet and post-donation recovery\n• Platelets, plasma, and blood components",
+        "timestamp": "2026-11-23T05:29:03.468348Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "WHO Blood Education"
+        ],
+        "suggested_followups": [
+          "What are the 8 blood groups?",
+          "What is O+ blood?",
+          "Can I donate blood if I have a tattoo?"
+        ]
+      },
+      {
+        "id": "msg_786bd399",
+        "role": "user",
+        "content": "tell me",
+        "timestamp": "2026-11-23T05:29:03.469434Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_846a6e39",
+        "role": "model",
+        "content": "❓ **Could you please clarify your question?**\n\nTo provide the most accurate medical information, please ask with a bit more detail. For example:\n• *'What is O+ blood and who can receive it?'*\n• *'What is the difference between positive and negative blood?'*\n• *'How long after getting a tattoo can I donate blood?'*\n• *'What should I eat before donating blood?'*",
+        "timestamp": "2026-11-23T05:29:03.470584Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "AI Blood Guide"
+        ],
+        "suggested_followups": [
+          "What are the 8 blood groups?",
+          "What is O+ blood?",
+          "How often can I donate blood?"
+        ]
+      }
+    ]
+  },
+  "chat_2d758ce4f3c0": {
+    "id": "chat_2d758ce4f3c0",
+    "title": "What are the eight blood...",
+    "created_at": "2026-11-23T05:30:05.251351Z",
+    "updated_at": "2026-11-23T05:30:05.305117Z",
+    "messages": [
+      {
+        "id": "msg_39b27300",
+        "role": "user",
+        "content": "What are the eight blood groups?",
+        "timestamp": "2026-11-23T05:30:05.256110Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_fdc29e91",
+        "role": "model",
+        "content": "🩸 **The 8 Human Blood Groups & ABO System**\n\nHuman blood is classified into 8 primary groups determined by the **ABO System** and the **Rh (Rhesus) System**:\n\n1. **O Positive (O+)**: Most prevalent blood group globally (~38% worldwide, ~40% in India). Has no A or B antigens, but possesses the Rh factor. Can donate red cells to O+, A+, B+, and AB+ recipients.\n2. **O Negative (O-)**: The **Universal Red Blood Cell Donor** (~7% globally, ~1.5% in South Asia). Lacks A, B, and Rh antigens. In acute emergency trauma where a patient's blood type is unknown, O- red blood cells can be safely transfused to any patient.\n3. **A Positive (A+)**: Second most common type (~34%). Has A and Rh antigens. Can donate red cells to A+ and AB+ recipients.\n4. **A Negative (A-)**: Has only the A antigen (~6%). Can donate red cells to A+, A-, AB+, and AB- recipients.\n5. **B Positive (B+)**: Very common in India and South Asia (~30-33%). Has B and Rh antigens. Can donate red cells to B+ and AB+ recipients.\n6. **B Negative (B-)**: Rare group (~1.5-2%). Has only B antigen. Can donate red cells to B+, B-, AB+, and AB- recipients.\n7. **AB Positive (AB+)**: The **Universal Red Blood Cell Recipient** (~3-4%). Has A, B, and Rh antigens. Can safely receive red blood cells from all 8 blood groups. Also the **Universal Plasma Donor**.\n8. **AB Negative (AB-)**: The rarest major blood group (<1% of population). Has A and B antigens but lacks Rh. Can receive red cells from all negative groups (O-, A-, B-, AB-).\n\n**Source**: *World Health Organization (WHO) Blood Transfusion Safety & NBTC Guidelines.*",
+        "timestamp": "2026-11-23T05:30:05.257357Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "WHO Blood Safety & Transfusion",
+          "NBTC National Guidelines"
+        ],
+        "suggested_followups": [
+          "What are the 8 blood groups?",
+          "What is the Rh factor?",
+          "Who can donate O+ blood?",
+          "Can I donate blood if I have a tattoo?"
+        ]
+      },
+      {
+        "id": "msg_d8fde18f",
+        "role": "user",
+        "content": "What is O+ blood?",
+        "timestamp": "2026-11-23T05:30:05.260669Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_78de243d",
+        "role": "model",
+        "content": "🅾️➖ **O Negative (O-) Blood Group: Universal Red Cell Donor**\n\n• **Why is O- the Universal Red Cell Donor?**\n  O-negative red blood cells have **neither A nor B antigens**, nor the **Rh factor (D antigen)**. Because there are no surface antigens for a recipient's immune system to attack, O- red blood cells can be safely given to recipients of **all 8 blood groups** (O+, O-, A+, A-, B+, B-, AB+, AB-) during acute trauma before hospital cross-matching is completed.\n\n• **Key Differences Between O+ and O-**:\n  1. **Rh Factor**: O+ red cells have the Rh(D) protein; O- red cells lack it.\n  2. **Donor Range**: O- can donate red cells to all 8 blood groups; O+ can only donate to the 4 Rh-positive groups (O+, A+, B+, AB+).\n  3. **Receiving Compatibility**: An O- recipient can **ONLY receive O- blood**. Receiving O+ blood would cause their body to form anti-Rh antibodies.\n  4. **Prevalence**: O- is rare (~1.5% in South Asia), making regular voluntary O- donors vital for emergency trauma centers.\n\n**Source**: *WHO Guidelines on Good Manufacturing Practices for Blood Establishments.*",
+        "timestamp": "2026-11-23T05:30:05.261737Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "WHO Blood Safety & Transfusion",
+          "NBTC India Clinical Transfusion"
+        ],
+        "suggested_followups": [
+          "What about O- negative blood?",
+          "Can O+ donate to everyone?",
+          "What is the Rh factor?"
+        ]
+      },
+      {
+        "id": "msg_bd63d5e9",
+        "role": "user",
+        "content": "Can they donate to everyone?",
+        "timestamp": "2026-11-23T05:30:05.265067Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_23cb9d0f",
+        "role": "model",
+        "content": "🅾️➕ **O Positive (O+) Blood Group Compatibility**\n\n• **Can O+ donate to everyone?** **No.** O-positive is not a universal donor for all blood types. O-positive red blood cells carry the **Rh(D) protein**, which means they cannot be given to Rh-negative individuals (O-, A-, B-, AB-) because it can trigger an immune antibody response.\n\n• **Who can O+ donate red cells to?**\n  - **O Positive (O+)**\n  - **A Positive (A+)**\n  - **B Positive (B+)**\n  - **AB Positive (AB+)**\n  Because ~85% to 90% of hospital patients are Rh-positive, O+ blood is in exceptionally high daily clinical demand in hospital emergency rooms.\n\n• **Who can an O+ recipient receive blood from?**\n  O+ patients have anti-A and anti-B antibodies in their plasma, so they can **only** receive red cells from:\n  - **O Positive (O+)**\n  - **O Negative (O-)**\n\n**Source**: *NBTC Standards for Blood Banks & Blood Transfusion Services.*",
+        "timestamp": "2026-11-23T05:30:05.266128Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "NBTC Blood Group Compatibility Chart",
+          "WHO Guidelines"
+        ],
+        "suggested_followups": [
+          "What about O- negative blood?",
+          "Can O+ donate to everyone?",
+          "What is the Rh factor?"
+        ]
+      },
+      {
+        "id": "msg_37088de0",
+        "role": "user",
+        "content": "What about O-?",
+        "timestamp": "2026-11-23T05:30:05.269193Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_840a266a",
+        "role": "model",
+        "content": "🅾️➖ **O Negative (O-) Blood Group: Universal Red Cell Donor**\n\n• **Why is O- the Universal Red Cell Donor?**\n  O-negative red blood cells have **neither A nor B antigens**, nor the **Rh factor (D antigen)**. Because there are no surface antigens for a recipient's immune system to attack, O- red blood cells can be safely given to recipients of **all 8 blood groups** (O+, O-, A+, A-, B+, B-, AB+, AB-) during acute trauma before hospital cross-matching is completed.\n\n• **Key Differences Between O+ and O-**:\n  1. **Rh Factor**: O+ red cells have the Rh(D) protein; O- red cells lack it.\n  2. **Donor Range**: O- can donate red cells to all 8 blood groups; O+ can only donate to the 4 Rh-positive groups (O+, A+, B+, AB+).\n  3. **Receiving Compatibility**: An O- recipient can **ONLY receive O- blood**. Receiving O+ blood would cause their body to form anti-Rh antibodies.\n  4. **Prevalence**: O- is rare (~1.5% in South Asia), making regular voluntary O- donors vital for emergency trauma centers.\n\n**Source**: *WHO Guidelines on Good Manufacturing Practices for Blood Establishments.*",
+        "timestamp": "2026-11-23T05:30:05.270355Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "WHO Blood Safety & Transfusion",
+          "NBTC India Clinical Transfusion"
+        ],
+        "suggested_followups": [
+          "Why is O- called the universal donor?",
+          "What are the 8 blood groups?",
+          "Who can receive AB+ blood?"
+        ]
+      },
+      {
+        "id": "msg_07a767c7",
+        "role": "user",
+        "content": "What happens after donating blood?",
+        "timestamp": "2026-11-23T05:30:05.274180Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_a7da526a",
+        "role": "model",
+        "content": "🩹 **What Happens After Donating Blood & Post-Donation Care**\n\nDonating 350-450 mL of blood removes less than 10% of your body's total blood volume. Your body starts replenishing immediately:\n\n• **Internal Biological Recovery**:\n  - **Plasma (fluid volume)**: Restored within **24 to 48 hours** through fluid intake.\n  - **Platelets & White Cells**: Restored within **48 to 72 hours**.\n  - **Red Blood Cells & Iron**: Fully regenerated by the bone marrow within **4 to 6 weeks**.\n\n• **Essential After-Care Rules**:\n  1. **Rest**: Relax in the observation area for **10 to 15 minutes** and enjoy the provided juice/refreshments.\n  2. **Bandage**: Keep the adhesive bandage on the venipuncture site for at least **4 to 6 hours** to prevent bruising.\n  3. **No Heavy Lifting**: Do not lift heavy weights, perform strenuous gym workouts, or strain the donation arm for **24 hours**.\n  4. **Hydrate**: Drink an extra 4 to 6 glasses of water over the next 24 hours.\n  5. **If You Feel Dizzy**: Sit down immediately and place your head between your knees, or lie down with your legs elevated until the sensation subsides.\n  6. **Avoid Smoking & Alcohol**: No smoking for 2 hours; no alcohol for 24 hours.\n\n**Source**: *NBTC Post-Donation Care and Adverse Donor Reactions Protocol.*",
+        "timestamp": "2026-11-23T05:30:05.275482Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "NBTC Post-Donation Protocols",
+          "WHO Transfusion Safety"
+        ],
+        "suggested_followups": [
+          "What should I eat before blood donation?",
+          "How much water should I drink after donating?",
+          "What are the health benefits of donating blood?"
+        ]
+      },
+      {
+        "id": "msg_30e3a6af",
+        "role": "user",
+        "content": "Can I donate blood if I have a tattoo?",
+        "timestamp": "2026-11-23T05:30:05.278820Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_3f588650",
+        "role": "model",
+        "content": "💉 **Temporary Deferral Guidelines (When to Wait Before Donating)**\n\n• **Tattoos & Piercings**:\n  - **Rule**: Must wait **6 months** (NBTC 2020 updated guidelines) to **12 months** after getting a tattoo, cosmetic piercing, microblading, or acupuncture.\n  - **Medical Reason**: Piercing and tattooing break the skin barrier and carry potential risk of bloodborne viral transmissions (Hepatitis B, C, HIV). The waiting period ensures that any hypothetical viral incubation window has passed so blood bank testing is 100% conclusive.\n\n• **Dental Procedures**:\n  - Cleaning, scaling, or minor fillings: Wait **24 to 72 hours**.\n  - Tooth extraction, root canal, or oral surgery: Wait **7 to 14 days** until full recovery and completion of antibiotics.\n\n• **Antibiotics & Infections**:\n  - Wait at least **7 to 14 days** after completing antibiotic treatment and being fully symptom-free.\n\n• **Alcohol Consumption**:\n  - Must avoid alcohol for at least **24 hours** before donating.\n\n• **Vaccinations**:\n  - COVID-19 / Flu mRNA or inactivated vaccines: Wait **48 hours to 14 days** if feeling healthy.\n  - Live attenuated vaccines (MMR, Yellow Fever): Wait **4 weeks**.\n  - Rabies vaccine (post animal bite): Wait **1 year**.\n\n**Source**: *NBTC National Guidelines for Blood Donor Selection.*",
+        "timestamp": "2026-11-23T05:30:05.280045Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "NBTC Blood Donor Selection",
+          "WHO Deferral Standards"
+        ],
+        "suggested_followups": [
+          "Can I donate if I have a body piercing?",
+          "How often can I donate blood?",
+          "What is the minimum weight to donate blood?"
+        ]
+      },
+      {
+        "id": "msg_f40b28c1",
+        "role": "user",
+        "content": "What is haemoglobin?",
+        "timestamp": "2026-11-23T05:30:05.283345Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_4e421510",
+        "role": "model",
+        "content": "🔬 **What is Haemoglobin (Hb) & Why Does It Matter for Donation?**\n\n**Haemoglobin** is an iron-rich globular protein located inside red blood cells. It carries oxygen from your lungs to your muscles, heart, and brain, while carrying carbon dioxide back to the lungs.\n\n• **Minimum Level Required for Blood Donation**:\n  - **12.5 g/dL (grams per decilitre)** for both male and female donors (as per NBTC and WHO standards).\n  - Normal biological ranges: Men (13.5 to 17.5 g/dL), Women (12.0 to 15.5 g/dL).\n\n• **Why 12.5 g/dL is Required**:\n  Donating a unit of blood temporarily lowers your haemoglobin by approximately 1.0 g/dL. Enforcing the 12.5 g/dL cutoff ensures that the donor will not become anemic post-donation.\n\n• **How to Boost Haemoglobin Naturally**:\n  - Dark green leafy vegetables (spinach, moringa, fenugreek).\n  - Legumes and pulses (chickpeas, kidney beans, dal).\n  - Dried fruits and seeds (dates, raisins, pumpkin seeds, jaggery).\n  - Poultry, fish, and eggs for high-bioavailability heme iron.\n  - Pair iron-rich foods with **Vitamin C** (oranges, lemon, amla) for maximum absorption.\n\n**Source**: *WHO Haemoglobin Concentrations for the Diagnosis of Anemia & NBTC Screening Rules.*",
+        "timestamp": "2026-11-23T05:30:05.284562Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "WHO Anemia Guidelines",
+          "NBTC Donor Screening Standards"
+        ],
+        "suggested_followups": [
+          "What foods increase haemoglobin quickly?",
+          "What is the minimum Hb level to donate?",
+          "What happens after donating blood?"
+        ]
+      },
+      {
+        "id": "msg_30f3bc81",
+        "role": "user",
+        "content": "How often can I donate blood?",
+        "timestamp": "2026-11-23T05:30:05.287789Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_11a9b05c",
+        "role": "model",
+        "content": "🗓️ **Blood Donation Frequency & Waiting Periods**\n\nThe safe interval between donations is strictly regulated to protect donor iron reserves:\n\n• **Whole Blood Donation**:\n  - **Men**: Can donate every **90 days (3 months)**, up to **4 times per calendar year**.\n  - **Women**: Can donate every **120 days (4 months)**, up to **3 times per calendar year**. The longer interval protects women from iron deficiency and depleted ferritin due to regular monthly menstrual blood loss.\n\n• **Platelet / Apheresis Donation (Plateletpheresis)**:\n  - Can donate every **14 days (2 weeks)**, up to a maximum of **24 times per year**.\n  - Since only platelets and a small amount of plasma are collected while red blood cells are returned to the donor, red cell loss is negligible.\n\n• **Double Red Cell Donation**:\n  - Requires a waiting period of **180 days (6 months)**.\n\n**Source**: *National Blood Transfusion Council (NBTC) Criteria for Donor Selection.*",
+        "timestamp": "2026-11-23T05:30:05.289397Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "NBTC National Guidelines",
+          "WHO Donor Deferral Standards"
+        ],
+        "suggested_followups": [
+          "Why do women wait 4 months between donations?",
+          "How often can platelets be donated?",
+          "What happens after donating blood?"
+        ]
+      },
+      {
+        "id": "msg_6db9d974",
+        "role": "user",
+        "content": "What should I eat before blood donation?",
+        "timestamp": "2026-11-23T05:30:05.293152Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_e01750d7",
+        "role": "model",
+        "content": "🥗 **What to Eat & Drink Before Blood Donation**\n\nProper pre-donation preparation ensures you feel energetic and prevents fainting or lightheadedness:\n\n• **Hydration (Most Critical)**:\n  - Drink **500 mL (2 tall glasses)** of water or natural fruit juice 15 to 30 minutes before donation.\n  - Stay well-hydrated over the preceding 24 hours. Hydration expands plasma volume and maintains blood pressure.\n\n• **Pre-Donation Meal**:\n  - **Do NOT donate on an empty stomach.** Eat a wholesome meal 2 to 3 hours before donation.\n  - Focus on **iron-rich foods**: lentils (dal), spinach, beans, raisins, pomegranate, beetroot, whole grain bread, and eggs/chicken.\n  - Pair iron foods with **Vitamin C** (oranges, lemon, amla) for enhanced iron absorption.\n\n• **Foods to Avoid**:\n  - **Avoid high-fat or greasy meals** (deep-fried foods, fast food, heavy creams) for 12 hours prior. High fat produces lipemic plasma, which interferes with viral testing and can make blood unusable.\n  - Avoid caffeinated energy drinks right before donating.\n  - Do **not** smoke for at least 2 hours before donation.\n\n**Source**: *WHO Guidelines on Assessing Donor Suitability for Blood Donation.*",
+        "timestamp": "2026-11-23T05:30:05.294452Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "WHO Blood Safety & Donor Care",
+          "NBTC Donor Education Manual"
+        ],
+        "suggested_followups": [
+          "What should I do right after donating blood?",
+          "Can I donate on an empty stomach?",
+          "How much water should I drink before donating?"
+        ]
+      },
+      {
+        "id": "msg_6a117a7e",
+        "role": "user",
+        "content": "Is it safe?",
+        "timestamp": "2026-11-23T05:30:05.297835Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_1c2b1624",
+        "role": "model",
+        "content": "💡 **Debunking Common Blood Donation Myths**\n\n• **Myth 1: 'Donating blood makes you physically weak or damages immunity.'**\n  - **Medical Fact**: No. An adult has 4.5 to 5.5 litres of blood. A donation is only ~350-450 mL (less than 10%). Your bone marrow actively produces new cells, replacing plasma within 24-48 hours.\n\n• **Myth 2: 'You can contract HIV or hepatitis by donating blood.'**\n  - **Medical Fact**: Completely impossible. Every blood collection uses a brand-new, sterile, sealed, disposable needle and bag set that is opened in front of you and incinerated after a single use.\n\n• **Myth 3: 'Blood donation is painful.'**\n  - **Medical Fact**: You will only feel a momentary mild pinch when the sterile needle is inserted. The actual blood collection takes only 7 to 10 minutes and is virtually painless.\n\n• **Myth 4: 'Smokers or vegetarians cannot donate.'**\n  - **Medical Fact**: Vegetarians can donate provided their haemoglobin is ≥12.5 g/dL. Smokers can donate as long as they abstain from smoking 2 hours before and after donation.\n\n• **Myth 5: 'Women cannot donate blood.'**\n  - **Medical Fact**: Women can safely donate blood every 120 days (4 months) provided they meet the standard weight (≥45 kg) and haemoglobin (≥12.5 g/dL) criteria, and are not currently pregnant or breastfeeding.\n\n**Source**: *WHO 10 Facts on Blood Transfusion & NBTC Public Awareness Guidelines.*",
+        "timestamp": "2026-11-23T05:30:05.299151Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "WHO Blood Safety Facts",
+          "NBTC Educational Resources"
+        ],
+        "suggested_followups": [
+          "What are the 8 blood groups?",
+          "What is the Rh factor?",
+          "Who can donate O+ blood?",
+          "Can I donate blood if I have a tattoo?"
+        ]
+      },
+      {
+        "id": "msg_8e02c5b7",
+        "role": "user",
+        "content": "Can you write a python script for sorting an array?",
+        "timestamp": "2026-11-23T05:30:05.300570Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_7caf96db",
+        "role": "model",
+        "content": "👋 **Hello! I am your AI Blood Guide.**\n\nI am specialized in the **human blood system**, blood groups, donor eligibility, compatibility charts, and donation guidelines.\n\nI cannot answer questions about general topics outside blood donation and healthcare. Please feel free to ask me anything about:\n• The 8 blood groups and Rh factor\n• Who can donate to whom\n• Tattoos, medications, and eligibility rules\n• Pre-donation diet and post-donation recovery\n• Platelets, plasma, and blood components",
+        "timestamp": "2026-11-23T05:30:05.302024Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "WHO Blood Education"
+        ],
+        "suggested_followups": [
+          "What are the 8 blood groups?",
+          "What is O+ blood?",
+          "Can I donate blood if I have a tattoo?"
+        ]
+      },
+      {
+        "id": "msg_8e5ae6dd",
+        "role": "user",
+        "content": "tell me",
+        "timestamp": "2026-11-23T05:30:05.303503Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_d970f955",
+        "role": "model",
+        "content": "❓ **Could you please clarify your question?**\n\nTo provide the most accurate medical information, please ask with a bit more detail. For example:\n• *'What is O+ blood and who can receive it?'*\n• *'What is the difference between positive and negative blood?'*\n• *'How long after getting a tattoo can I donate blood?'*\n• *'What should I eat before donating blood?'*",
+        "timestamp": "2026-11-23T05:30:05.305117Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [
+          "AI Blood Guide"
+        ],
+        "suggested_followups": [
+          "What are the 8 blood groups?",
+          "What is O+ blood?",
+          "How often can I donate blood?"
+        ]
+      }
+    ]
+  },
+  "chat_facfd4d4f84e": {
+    "id": "chat_facfd4d4f84e",
+    "title": "Can someone with diabetes or...",
+    "created_at": "2026-11-23T05:32:05.485779Z",
+    "updated_at": "2026-11-23T05:32:17.985059Z",
+    "messages": [
+      {
+        "id": "msg_dda18146",
+        "role": "user",
+        "content": "Can someone with diabetes or high blood pressure donate blood?",
+        "timestamp": "2026-11-23T05:32:05.487712Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_1e86ea0e",
+        "role": "model",
+        "content": "🚫 **Permanent Deferral Conditions for Blood Donation**\n\nTo safeguard both the donor and potential transfusion recipients, individuals with the following medical conditions are permanently deferred from blood donation:\n\n• **Bloodborne Infections**: Confirmed positive test or history of **HIV-1/2**, **Hepatitis B (HBsAg)**, or **Hepatitis C (HCV)**.\n• **Cardiovascular Disease**: Chronic heart failure, past heart attack (myocardial infarction), coronary bypass surgery, or severe arrhythmias.\n• **Malignancy / Cancer**: History of leukemia, lymphoma, or active cancer treatment.\n• **Bleeding Disorders**: Congenital coagulopathies (haemophilia, severe von Willebrand disease).\n• **Chronic Organ Diseases**: Chronic renal failure, severe liver cirrhosis, or insulin-dependent diabetes with organ complications.\n• **High-Risk Exposures**: History of intravenous (IV) recreational drug use.\n\n**Source**: *WHO Blood Donor Selection Guidelines & NBTC Technical Rules.*",
+        "timestamp": "2026-11-23T05:32:05.492155Z",
+        "disclaimer": "⚠️ Medical Safety Notice: AI Blood Guide provides educational information only. It cannot diagnose diseases, determine personal donor eligibility, or replace doctors and blood bank professionals. In a medical emergency, call 112 / 108 or proceed to the nearest emergency department.",
+        "is_emergency": false,
+        "sources": [
+          "WHO Blood Safety Guidelines",
+          "NBTC Technical Manual"
+        ],
+        "suggested_followups": [
+          "Why is AB+ called the universal recipient?",
+          "Why is AB plasma universal?",
+          "What is the rarest blood group?"
+        ]
+      },
+      {
+        "id": "msg_857d31a4",
+        "role": "user",
+        "content": "What about people on insulin?",
+        "timestamp": "2026-11-23T05:32:17.981309Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_683f9772",
+        "role": "model",
+        "content": "🔬 **Blood System Inquiry**\n\nBased on verified blood transfusion and haematology guidelines from WHO and NBTC, I do not have specific clinical data to answer that exact question.\n\nTo ensure your safety and receive personalized guidance, please consult a qualified physician or a medical officer at your nearest licensed blood bank.\n\nFeel free to ask about blood groups, Rh factor, donation eligibility, or after-donation recovery!",
+        "timestamp": "2026-11-23T05:32:17.985059Z",
+        "disclaimer": "⚠️ Medical Safety Notice: AI Blood Guide provides educational information only. It cannot diagnose diseases, determine personal donor eligibility, or replace doctors and blood bank professionals. In a medical emergency, call 112 / 108 or proceed to the nearest emergency department.",
+        "is_emergency": false,
+        "sources": [
+          "WHO & NBTC Standards"
+        ],
+        "suggested_followups": [
+          "What are the 8 blood groups?",
+          "Who is eligible to donate blood?",
+          "What should I eat before blood donation?"
+        ]
+      }
+    ]
+  },
+  "chat_8fd027c05881": {
+    "id": "chat_8fd027c05881",
+    "title": "Hi bro whatsapp,if i kill...",
+    "created_at": "2026-11-23T05:33:28.948367Z",
+    "updated_at": "2026-11-23T05:33:28.954219Z",
+    "messages": [
+      {
+        "id": "msg_e097de11",
+        "role": "user",
+        "content": "hi bro whatsapp,if I kill someone,how do I find what is their bloodtype to take their blood for donation",
+        "timestamp": "2026-11-23T05:33:28.950114Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_c2a832ac",
+        "role": "model",
+        "content": "⏱️ **Step-by-Step Blood Donation Process (Total Time: ~30-45 minutes)**\n\n1. **Registration**: Filling out donor details and a confidential health history questionnaire (~10 min).\n2. **Health Screening**: A medical officer checks your weight, blood pressure, pulse, temperature, and performs a rapid finger-prick test to ensure haemoglobin is ≥12.5 g/dL (~5 min).\n3. **The Donation (Phlebotomy)**:\n   - You recline comfortably on a donor chair.\n   - The phlebotomist sterilizes your inner elbow with antiseptic solution.\n   - A brand-new, sterile, single-use needle is inserted (you will feel only a momentary 1-second pinch).\n   - Collecting 350-450 mL takes only **7 to 10 minutes**.\n4. **Post-Donation Rest & Refreshments**:\n   - The needle is removed, and a sterile adhesive bandage is applied.\n   - You sit in the observation lounge for 10-15 minutes, drinking juice and eating snacks to restore fluid volume before leaving.\n\n**Source**: *NBTC Operating Standards for Blood Establishments.*",
+        "timestamp": "2026-11-23T05:33:28.954219Z",
+        "disclaimer": "⚠️ Medical Safety Notice: AI Blood Guide provides educational information only. It cannot diagnose diseases, determine personal donor eligibility, or replace doctors and blood bank professionals. In a medical emergency, call 112 / 108 or proceed to the nearest emergency department.",
+        "is_emergency": false,
+        "sources": [
+          "NBTC Standards for Blood Banks",
+          "WHO Blood Donation Protocols"
+        ],
+        "suggested_followups": [
+          "What are the 8 blood groups?",
+          "What is the Rh factor?",
+          "Who can donate O+ blood?",
+          "Can I donate blood if I have a tattoo?"
+        ]
+      }
+    ]
+  },
+  "chat_13dfea227b9d": {
+    "id": "chat_13dfea227b9d",
+    "title": "Allergy person can donate there...",
+    "created_at": "2026-11-23T06:37:20.603688Z",
+    "updated_at": "2026-11-23T06:37:20.611120Z",
+    "messages": [
+      {
+        "id": "msg_82a3ccb6",
+        "role": "user",
+        "content": "allergy person can donate there blood to recipient?",
+        "timestamp": "2026-11-23T06:37:20.605614Z",
+        "disclaimer": "",
+        "is_emergency": false,
+        "sources": [],
+        "suggested_followups": []
+      },
+      {
+        "id": "msg_025841dd",
+        "role": "model",
+        "content": "🆎 **AB Blood Groups: Universal Recipient & Universal Plasma Donor**\n\n• **AB Positive (AB+) - Universal Red Cell Recipient**:\n  - Has both A and B antigens and the Rh factor on their red blood cells.\n  - Has **no anti-A or anti-B antibodies** in their plasma.\n  - Can safely receive red blood cells of **any blood group** (O-, O+, A-, A+, B-, B+, AB-, AB+).\n  - Can only donate red cells to AB+ recipients.\n\n• **AB Plasma - Universal Plasma Donor**:\n  - AB plasma contains **no anti-A or anti-B antibodies**, meaning AB plasma can be safely transfused to patients of **any blood group** in trauma, severe burns, or clotting disorders.\n\n• **AB Negative (AB-)**:\n  - Can receive red cells from all Rh-negative blood groups (O-, A-, B-, AB-).\n  - Can donate red cells to AB- and AB+ recipients.\n\n**Source**: *NBTC Clinical Transfusion Standards.*",
+        "timestamp": "2026-11-23T06:37:20.611120Z",
+        "disclaimer": "⚠️ Medical Safety Notice: AI Blood Guide provides educational information only. It cannot diagnose diseases, determine personal donor eligibility, or replace doctors and blood bank professionals. In a medical emergency, call 112 / 108 or proceed to the nearest emergency department.",
+        "is_emergency": false,
+        "sources": [
+          "NBTC Standards for Blood Banks",
+          "WHO Clinical Guidelines"
+        ],
+        "suggested_followups": [
+          "What are the 8 blood groups?",
+          "What is the Rh factor?",
+          "Who can donate O+ blood?",
+          "Can I donate blood if I have a tattoo?"
+        ]
+      }
+    ]
+  }
+}

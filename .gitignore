@@ -1,15 +1,31 @@
-*.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+# Gradle & Android build artifacts
+.gradle/
+build/
+app/build/
+.kotlin/
 local.properties
+*.apk
+*.aab
+*.dex
+
+# IDE
+.idea/
+*.iml
+
+# Python / AI Service
+ai_service/venv/
+ai_service/__pycache__/
+**/__pycache__/
+*.pyc
+
+# Secrets & Environment
+.env
+backend/.env
+ai_service/.env
+
+# Agent artifacts & temporary captures
+.artifacts/
+qa_results/
+app/dump.xml
+app/screen.png
+test_tz.php

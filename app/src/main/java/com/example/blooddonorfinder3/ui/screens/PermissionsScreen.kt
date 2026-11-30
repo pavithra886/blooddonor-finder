@@ -1,21 +1,35 @@
-package com.example.blooddonorfinder3.ui.screens
+﻿package com.example.blooddonorfinder3.ui.screens
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.GpsFixed
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.example.blooddonorfinder3.ui.components.AppScreenHeader
 import com.example.blooddonorfinder3.ui.components.PrimaryButton
 import com.example.blooddonorfinder3.ui.components.SecondaryOutlinedButton
@@ -26,12 +40,13 @@ fun PermissionCard(
     icon: ImageVector,
     title: String,
     description: String,
+    isGranted: Boolean,
     actionText: String,
     onActionClick: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = SurfaceVariant,
+        color = if (isGranted) GreenSuccessLight else SurfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp)
@@ -47,9 +62,9 @@ fun PermissionCard(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = icon,
+                        imageVector = if (isGranted) Icons.Outlined.CheckCircle else icon,
                         contentDescription = null,
-                        tint = BloodRedPrimary,
+                        tint = if (isGranted) GreenSuccess else BloodRedPrimary,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -58,12 +73,26 @@ fun PermissionCard(
             Spacer(modifier = Modifier.width(14.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = NeutralDark
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = title,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = NeutralDark
+                    )
+                    if (isGranted) {
+                        Text(
+                            text = "Enabled",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = GreenSuccess
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = description,
@@ -71,18 +100,20 @@ fun PermissionCard(
                     color = NeutralMedium,
                     lineHeight = 18.sp
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                TextButton(
-                    onClick = onActionClick,
-                    contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.height(28.dp)
-                ) {
-                    Text(
-                        text = actionText,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = BloodRedPrimary
-                    )
+                if (!isGranted) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    TextButton(
+                        onClick = onActionClick,
+                        contentPadding = PaddingValues(0.dp),
+                        modifier = Modifier.height(28.dp)
+                    ) {
+                        Text(
+                            text = actionText,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = BloodRedPrimary
+                        )
+                    }
                 }
             }
         }
@@ -95,6 +126,73 @@ fun PermissionsScreen(
     onNotNow: () -> Unit,
     onBackClick: () -> Unit
 ) {
+    val context = LocalContext.current
+
+    var hasNotificationPermission by remember {
+        mutableStateOf(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            } else true
+        )
+    }
+
+    var hasForegroundLocation by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    var hasBackgroundLocation by remember {
+        mutableStateOf(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+            } else true
+        )
+    }
+
+    var showBackgroundRationaleDialog by remember { mutableStateOf(false) }
+
+    // Launchers
+    val notificationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasNotificationPermission = granted
+    }
+
+    val foregroundLocationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { map ->
+        hasForegroundLocation = map[Manifest.permission.ACCESS_FINE_LOCATION] == true || map[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+    }
+
+    if (showBackgroundRationaleDialog) {
+        AlertDialog(
+            onDismissRequest = { showBackgroundRationaleDialog = false },
+            title = { Text("Background Location for Geofences") },
+            text = {
+                Text("To alert you when an emergency blood request occurs near your live location even when the app is closed, select 'Allow all the time' in Android App Settings.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showBackgroundRationaleDialog = false
+                    try {
+                        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                            data = Uri.fromParts("package", context.packageName, null)
+                        }
+                        context.startActivity(intent)
+                    } catch (_: Exception) {}
+                }) {
+                    Text("Open Settings", color = BloodRedPrimary, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBackgroundRationaleDialog = false }) {
+                    Text("Cancel", color = NeutralMedium)
+                }
+            }
+        )
+    }
+
     Surface(modifier = Modifier.fillMaxSize(), color = SurfaceBackground) {
         Column(
             modifier = Modifier
@@ -105,7 +203,6 @@ fun PermissionsScreen(
         ) {
             Column {
                 AppScreenHeader(
-                    screenNumberPrefix = "08",
                     title = "Stay connected",
                     onBackClick = onBackClick
                 )
@@ -131,26 +228,51 @@ fun PermissionsScreen(
 
                 PermissionCard(
                     icon = Icons.Outlined.LocationOn,
-                    title = "Location",
+                    title = "Foreground Location",
                     description = "Find donors and hospitals near your current area.",
-                    actionText = "Allow while using the app",
-                    onActionClick = {}
+                    isGranted = hasForegroundLocation,
+                    actionText = "Allow location access",
+                    onActionClick = {
+                        foregroundLocationLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            )
+                        )
+                    }
                 )
 
                 PermissionCard(
                     icon = Icons.Outlined.GpsFixed,
-                    title = "Background location",
-                    description = "Optional for donor geofence alerts when the app is closed. Enable after location access.",
-                    actionText = "Set up in Android settings",
-                    onActionClick = {}
+                    title = "Background Location",
+                    description = "Enables emergency geofence alerts when closed. Tap to select 'Allow all the time' in App Settings.",
+                    isGranted = hasBackgroundLocation,
+                    actionText = "Open App Settings",
+                    onActionClick = {
+                        if (!hasForegroundLocation) {
+                            foregroundLocationLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                )
+                            )
+                        } else {
+                            showBackgroundRationaleDialog = true
+                        }
+                    }
                 )
 
                 PermissionCard(
                     icon = Icons.Outlined.Notifications,
                     title = "Notifications",
-                    description = "Receive donor replies and urgent nearby requests.",
+                    description = "Receive donor replies and urgent nearby requests instantly.",
+                    isGranted = hasNotificationPermission,
                     actionText = "Enable notifications",
-                    onActionClick = {}
+                    onActionClick = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))

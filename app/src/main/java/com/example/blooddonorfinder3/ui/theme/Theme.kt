@@ -1,17 +1,16 @@
 package com.example.blooddonorfinder3.ui.theme
 
 import android.app.Activity
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 
-private val LightColorScheme = lightColorScheme(
+private val HealthcareColorScheme = lightColorScheme(
     primary = BloodRedPrimary,
     onPrimary = Color.White,
     primaryContainer = BloodRedLight,
@@ -27,34 +26,26 @@ private val LightColorScheme = lightColorScheme(
     outline = BorderLight
 )
 
-private val DarkColorScheme = darkColorScheme(
-    primary = BloodRedPrimary,
-    onPrimary = Color.White,
-    primaryContainer = BloodRedDark,
-    onPrimaryContainer = BloodRedLight,
-    secondary = NeutralLight,
-    onSecondary = Color.Black,
-    background = NeutralDark,
-    onBackground = Color.White,
-    surface = Color(0xFF2C2C2E),
-    onSurface = Color.White,
-    surfaceVariant = Color(0xFF3A3A3C),
-    onSurfaceVariant = NeutralLight,
-    outline = Color(0xFF48484A)
-)
-
 @Composable
 fun Blooddonorfinder3Theme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    // Medical application enforces a bright, high-contrast theme across all devices
+    // to prevent dark-mode inversions and black-screen issues
+    val colorScheme = HealthcareColorScheme
     val view = LocalView.current
 
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = colorScheme.background.toArgb()
+            window.statusBarColor = SurfaceBackground.toArgb()
+            window.navigationBarColor = SurfaceBackground.toArgb()
+
+            val insetsController = WindowCompat.getInsetsController(window, view)
+            // Ensure status bar icons (time, battery, signal) are always visible and dark
+            insetsController.isAppearanceLightStatusBars = true
+            insetsController.isAppearanceLightNavigationBars = true
         }
     }
 

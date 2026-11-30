@@ -2,6 +2,7 @@ package com.example.blooddonorfinder3.ui.navigation
 
 object ScreenRoutes {
     const val SPLASH = "splash"
+    const val ROLE_SELECTION = "role_selection"
     const val ONBOARDING_1 = "onboarding1"
     const val ONBOARDING_2 = "onboarding2"
     const val ONBOARDING_3 = "onboarding3"
@@ -13,6 +14,7 @@ object ScreenRoutes {
     const val QUICK_SEARCH = "quick_search"
     const val SEARCH_RESULTS = "search_results"
     const val EMERGENCY_FORM = "emergency_form"
+    const val NORMAL_FORM = "normal_form"
     const val AI_SUGGESTION = "ai_suggestion"
     const val SCORE_BREAKDOWN = "score_breakdown"
     const val COMPATIBILITY_CHART = "compatibility_chart"
@@ -28,9 +30,13 @@ object ScreenRoutes {
     const val DONOR_MAP_VIEW = "donor_map_view"
     const val DONOR_PROFILE = "donor_profile"
     const val DONOR_DASHBOARD = "donor_dashboard"
+    const val RECIPIENT_DASHBOARD = "recipient_dashboard"
+    const val FIND_HOSPITALS = "find_hospitals"
     const val ELIGIBILITY_CHECKER = "eligibility_checker"
     const val DONATION_HISTORY = "donation_history"
     const val NOTIFICATIONS = "notifications"
     const val BLOOD_BANKS_HOSPITALS = "blood_banks_hospitals"
+    const val SETTINGS = "settings"
     const val SETTINGS_HELP = "settings_help"
+    const val AI_BLOOD_GUIDE = "ai_blood_guide"
 }

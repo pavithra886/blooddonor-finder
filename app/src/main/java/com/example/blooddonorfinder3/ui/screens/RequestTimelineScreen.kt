@@ -1,31 +1,57 @@
 package com.example.blooddonorfinder3.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.blooddonorfinder3.model.BloodRequest
 import com.example.blooddonorfinder3.ui.components.*
 import com.example.blooddonorfinder3.ui.theme.*
+import com.example.blooddonorfinder3.viewmodel.AppViewModel
 
 @Composable
 fun RequestTimelineScreen(
-    request: BloodRequest,
+    request: BloodRequest?,
+    viewModel: AppViewModel? = null,
     onViewAcceptedDonorClick: () -> Unit,
     onBackClick: () -> Unit,
-    onNavigateBottom: (String) -> Unit
+    onNavigateBottom: (String) -> Unit,
+    onNavigateToMap: () -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val activeRequest by (viewModel?.activeRequest?.collectAsState() ?: remember { mutableStateOf(request) })
+    val activeRequestId by (viewModel?.activeRequestId?.collectAsState() ?: remember { mutableStateOf(null) })
+    val matchedDonors by (viewModel?.matchedDonors?.collectAsState() ?: remember { mutableStateOf(emptyList()) })
+    val selectedDonorId by (viewModel?.selectedDonorId?.collectAsState() ?: remember { mutableStateOf(null) })
+    val activeRadiusKm by (viewModel?.activeRadiusKm?.collectAsState() ?: remember { mutableFloatStateOf(5f) })
+
+    val effectiveReqId = activeRequestId ?: activeRequest?.id ?: "BL1042"
+
+    LaunchedEffect(effectiveReqId) {
+        viewModel?.loadRequestMatches(effectiveReqId)
+    }
+
+    val selectedDonor = matchedDonors.find { it.donorId == selectedDonorId || it.status == "SELECTED" } ?: matchedDonors.firstOrNull()
+
+    val reqStatus = activeRequest?.status?.name ?: "PENDING"
+
     Scaffold(
         bottomBar = {
             AppBottomNavigationBar(
@@ -43,8 +69,7 @@ fun RequestTimelineScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             AppScreenHeader(
-                screenNumberPrefix = "23",
-                title = "Request timeline",
+                title = "Live Request Timeline",
                 onBackClick = onBackClick
             )
 
@@ -68,7 +93,7 @@ fun RequestTimelineScreen(
                             color = BloodRedPrimary
                         ) {
                             Text(
-                                text = "${request.bloodGroup} · ${request.units} units",
+                                text = "${activeRequest?.bloodGroup ?: "O+"} • ${activeRequest?.units ?: 1} units",
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
@@ -78,11 +103,15 @@ fun RequestTimelineScreen(
 
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = GreenSuccessLight
+                            color = when (reqStatus) {
+                                "ACCEPTED" -> GreenSuccessLight
+                                "FULFILLED" -> GreenSuccessLight
+                                else -> OrangeWarningLight
+                            }
                         ) {
                             Text(
-                                text = "Accepted",
-                                color = GreenSuccess,
+                                text = if (selectedDonor != null && (selectedDonor.status == "SELECTED" || selectedDonor.status == "ACCEPTED")) "Donor Matched" else "Searching Donors",
+                                color = if (selectedDonor != null && (selectedDonor.status == "SELECTED" || selectedDonor.status == "ACCEPTED")) GreenSuccess else OrangeWarning,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -93,8 +122,8 @@ fun RequestTimelineScreen(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
-                        text = request.hospitalName,
-                        fontSize = 18.sp,
+                        text = activeRequest?.hospitalAddress ?: activeRequest?.hospitalName ?: "Recipient GPS Location",
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = NeutralDark
                     )
@@ -102,81 +131,137 @@ fun RequestTimelineScreen(
                     Spacer(modifier = Modifier.height(4.dp))
 
                     Text(
-                        text = "For ${request.recipientName} · Request #${request.id} · Today, 9:30",
+                        text = "Request #$effectiveReqId • Chennai Geofence (${activeRadiusKm.toInt()} km radius)",
                         fontSize = 13.sp,
                         color = NeutralMedium
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Request #${request.id}",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = NeutralDark
-                )
+            // Real-Time Synchronized Timeline Steps
+            Text(
+                text = "Tracking Stages",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = NeutralDark
+            )
+            Spacer(modifier = Modifier.height(12.dp))
 
-                Text(
-                    text = "Edit",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = BloodRedPrimary
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Timeline Items
             TimelineItem(
-                time = "9:30 AM",
-                title = "Request created",
-                subtitle = "B+ · 2 units · for Meera Nair",
+                time = "Step 1",
+                title = "Emergency Request Created",
+                subtitle = "${activeRequest?.bloodGroup ?: "O+"} • ${activeRequest?.units ?: 1} units requested near ${activeRequest?.hospitalAddress ?: "Current Location"}",
                 isCompleted = true,
                 isLast = false
             )
 
             TimelineItem(
-                time = "9:31 AM",
-                title = "8 nearby donors notified",
-                subtitle = "Within 3 km of Manipal Hospital",
+                time = "Step 2",
+                title = "Geofence Broadcast (${activeRadiusKm.toInt()} km)",
+                subtitle = "${matchedDonors.size} eligible Chennai donors identified & notified",
                 isCompleted = true,
                 isLast = false
             )
 
             TimelineItem(
-                time = "9:37 AM",
-                title = "Aarav accepted",
-                subtitle = "B+ · 1.2 km away · phone shared",
-                isCompleted = true,
+                time = "Step 3",
+                title = if (selectedDonor != null) "${selectedDonor.fullName} Selected" else "Donor Selection Pending",
+                subtitle = if (selectedDonor != null) "${selectedDonor.bloodGroup} • ${selectedDonor.areaName} (${"%.1f".format(selectedDonor.distanceKm)} km away)" else "Select a donor on the live map",
+                isCompleted = selectedDonor != null,
+                isLast = false
+            )
+
+            val transitStatus = selectedDonor?.transitStatus ?: "ACCEPTED"
+            val isTravelling = transitStatus == "TRAVELLING" || transitStatus == "REACHED_HOSPITAL" || transitStatus == "SCREENING" || transitStatus == "COMPLETED"
+            val hasReached = transitStatus == "REACHED_HOSPITAL" || transitStatus == "SCREENING" || transitStatus == "COMPLETED"
+            val isCompleted = transitStatus == "COMPLETED" || reqStatus == "FULFILLED"
+
+            TimelineItem(
+                time = "Step 4",
+                title = "Donor Transit to Recipient",
+                subtitle = when {
+                    hasReached -> "Donor has arrived at recipient location"
+                    isTravelling -> "Donor is currently on the way via turn-by-turn navigation"
+                    else -> "Donor preparing to travel to recipient location"
+                },
+                isCompleted = isTravelling,
                 isLast = false
             )
 
             TimelineItem(
-                time = "Next step",
-                title = "Coordinate with your donor",
-                subtitle = "Confirm time and hospital requirements",
-                isCompleted = false,
+                time = "Step 5",
+                title = "Crossmatch Screening & Donation",
+                subtitle = if (isCompleted) "Donation successfully fulfilled! Thank you." else "Medical screening and whole blood extraction",
+                isCompleted = isCompleted,
                 isLast = true
             )
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            InfoBanner(
-                text = "Accepted is not a completed donation. Mark fulfilled only after your hospital confirms the need is met."
+            // Selected Donor Quick Action Card
+            if (selectedDonor != null) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = SurfaceCard,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, BorderLight),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = selectedDonor.fullName,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                color = NeutralDark
+                            )
+                            Text(
+                                text = "Transit: ${selectedDonor.transitStatus}",
+                                fontSize = 12.sp,
+                                color = GreenSuccess,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        IconButton(
+                            onClick = {
+                                val dialIntent = Intent(Intent.ACTION_DIAL).apply {
+                                    data = Uri.parse("tel:${selectedDonor.phone}")
+                                }
+                                context.startActivity(dialIntent)
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Call,
+                                contentDescription = "Call",
+                                tint = BloodRedPrimary
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
+            // Action Buttons
+            PrimaryButton(
+                text = "View on Live GPS Map",
+                icon = Icons.Outlined.Map,
+                onClick = onNavigateToMap
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            PrimaryButton(
-                text = "View accepted donor",
-                onClick = onViewAcceptedDonorClick
+            SecondaryOutlinedButton(
+                text = "View Donor Details & Navigation",
+                onClick = onViewAcceptedDonorClick,
+                textColor = BloodRedPrimary
             )
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -204,41 +289,50 @@ fun TimelineItem(
                 modifier = Modifier
                     .size(16.dp)
                     .clip(CircleShape)
-                    .background(if (isCompleted) BloodRedPrimary else BorderLight)
-            )
+                    .background(if (isCompleted) BloodRedPrimary else SurfaceVariant),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isCompleted) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                    )
+                }
+            }
 
             if (!isLast) {
                 Box(
                     modifier = Modifier
                         .width(2.dp)
-                        .height(56.dp)
-                        .background(BorderLight)
+                        .height(46.dp)
+                        .background(if (isCompleted) BloodRedPrimary else SurfaceVariant)
                 )
             }
         }
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        Column(modifier = Modifier.padding(bottom = 16.dp)) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = time,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = NeutralMedium
+                color = if (isCompleted) BloodRedPrimary else NeutralMedium,
+                fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = title,
-                fontSize = 16.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = NeutralDark
+                color = if (isCompleted) NeutralDark else NeutralMedium
             )
-            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 fontSize = 13.sp,
                 color = NeutralMedium
             )
+            Spacer(modifier = Modifier.height(14.dp))
         }
     }
 }

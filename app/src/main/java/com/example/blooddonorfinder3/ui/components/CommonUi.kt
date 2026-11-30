@@ -34,7 +34,7 @@ import com.example.blooddonorfinder3.ui.theme.*
 
 @Composable
 fun AppScreenHeader(
-    screenNumberPrefix: String,
+    screenNumberPrefix: String = "",
     title: String,
     onBackClick: (() -> Unit)? = null,
     trailingContent: @Composable (() -> Unit)? = null,
@@ -62,15 +62,6 @@ fun AppScreenHeader(
             }
 
             Column(modifier = Modifier.weight(1f)) {
-                if (screenNumberPrefix.isNotEmpty()) {
-                    Text(
-                        text = "$screenNumberPrefix / LOCAL BLOOD DONOR FINDER".uppercase(),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = NeutralMedium,
-                        letterSpacing = 0.5.sp
-                    )
-                }
                 if (title.isNotEmpty()) {
                     Text(
                         text = title,
@@ -91,6 +82,7 @@ fun AppScreenHeader(
 @Composable
 fun AppBottomNavigationBar(
     currentRoute: String,
+    userRole: String = "Recipient",
     onNavigate: (String) -> Unit
 ) {
     NavigationBar(
@@ -98,12 +90,24 @@ fun AppBottomNavigationBar(
         tonalElevation = 8.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
-        val items = listOf(
-            Triple("home", "Home", Icons.Outlined.Home),
-            Triple("quick_search", "Search", Icons.Outlined.Search),
-            Triple("active_requests", "Requests", Icons.AutoMirrored.Outlined.Assignment),
-            Triple("donor_dashboard", "Profile", Icons.Outlined.Person)
-        )
+        val isDonor = userRole.equals("Donor", ignoreCase = true)
+        val items = if (isDonor) {
+            listOf(
+                Triple("home", "Home", Icons.Outlined.Home),
+                Triple("donor_dashboard", "Dashboard", Icons.Outlined.Dashboard),
+                Triple("active_requests", "Requests", Icons.AutoMirrored.Outlined.Assignment),
+                Triple("donor_alert_settings", "Alerts", Icons.Outlined.CellTower),
+                Triple("settings", "Profile", Icons.Outlined.Person)
+            )
+        } else {
+            listOf(
+                Triple("home", "Home", Icons.Outlined.Home),
+                Triple("recipient_dashboard", "Dashboard", Icons.Outlined.Dashboard),
+                Triple("quick_search", "Find Donors", Icons.Outlined.Search),
+                Triple("active_requests", "Requests", Icons.AutoMirrored.Outlined.Assignment),
+                Triple("settings", "Profile", Icons.Outlined.Person)
+            )
+        }
 
         items.forEach { (route, label, icon) ->
             val isSelected = currentRoute == route
@@ -120,9 +124,10 @@ fun AppBottomNavigationBar(
                 label = {
                     Text(
                         text = label,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        color = if (isSelected) BloodRedPrimary else NeutralMedium
+                        color = if (isSelected) BloodRedPrimary else NeutralMedium,
+                        maxLines = 1
                     )
                 },
                 colors = NavigationBarItemDefaults.colors(
@@ -201,11 +206,12 @@ fun PrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    isLoading: Boolean = false
 ) {
     Button(
         onClick = onClick,
-        enabled = enabled,
+        enabled = enabled && !isLoading,
         shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = BloodRedPrimary,
@@ -219,7 +225,14 @@ fun PrimaryButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            if (icon != null) {
+            if (isLoading) {
+                CircularProgressIndicator(
+                    color = Color.White,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            } else if (icon != null) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
@@ -374,8 +387,16 @@ fun CircularScoreView(
 fun DonorCard(
     donor: Donor,
     onViewProfile: () -> Unit,
+    onViewMap: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val distText = if (donor.hasDistance) {
+        "${com.example.blooddonorfinder3.location.LocationHelper.formatDistance(donor.distanceKm)} away · ${donor.location}"
+    } else {
+        "Location not verified · ${donor.location}"
+    }
+
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = SurfaceCard,
@@ -410,13 +431,13 @@ fun DonorCard(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = donor.name,
+                        text = if (donor.age > 0) "${donor.name}, ${donor.age} yrs" else donor.name,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
                         color = NeutralDark
                     )
                     Text(
-                        text = "${donor.distanceKm} km away · ${donor.location}",
+                        text = distText,
                         fontSize = 13.sp,
                         color = NeutralMedium
                     )
@@ -446,9 +467,9 @@ fun DonorCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (donor.score > 90) "Same group · available now" else "Compatible group · ${donor.daysRested} days rested",
+                    text = "${donor.matchType} · ${if (donor.isAvailable) "Available" else "Unavailable"}",
                     fontSize = 13.sp,
-                    color = GreenSuccess,
+                    color = if (donor.isExactMatch) GreenSuccess else Color(0xFF2563EB),
                     fontWeight = FontWeight.Medium
                 )
                 Text(
@@ -480,6 +501,58 @@ fun DonorCard(
                     color = BloodRedPrimary
                 )
             }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            val contactAllowed = donor.canContact && donor.phone.isNotBlank()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (contactAllowed) {
+                    OutlinedButton(
+                        onClick = {
+                            com.example.blooddonorfinder3.utils.DonorContactUtils.openDialer(context, donor.phone)
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Call", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = BloodRedPrimary)
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            com.example.blooddonorfinder3.utils.DonorContactUtils.openWhatsApp(context, donor.phone)
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("WhatsApp", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = GreenSuccess)
+                    }
+                } else {
+                    Text(
+                        text = "Contact hidden by donor",
+                        fontSize = 12.sp,
+                        color = NeutralMedium,
+                        modifier = Modifier.weight(2f)
+                    )
+                }
+
+                if (onViewMap != null) {
+                    Button(
+                        onClick = onViewMap,
+                        colors = ButtonDefaults.buttonColors(containerColor = BloodRedPrimary),
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Map", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                }
+            }
         }
     }
 }
@@ -487,7 +560,7 @@ fun DonorCard(
 @Composable
 fun MapPlaceholder(
     modifier: Modifier = Modifier,
-    hospitalName: String = "Manipal Hospital, HAL Road",
+    locationName: String = "Current Location",
     showRadiusCircle: Boolean = true
 ) {
     Surface(
@@ -545,7 +618,7 @@ fun MapPlaceholder(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                // Central Hospital Marker
+                // Central Location Marker
                 Surface(
                     shape = CircleShape,
                     color = BloodRedPrimary,
@@ -553,7 +626,7 @@ fun MapPlaceholder(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Outlined.LocalHospital,
+                            imageVector = Icons.Outlined.MyLocation,
                             contentDescription = null,
                             tint = Color.White,
                             modifier = Modifier.size(24.dp)

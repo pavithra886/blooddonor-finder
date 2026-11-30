@@ -1,0 +1,18 @@
+{
+  "model_type": "GradientBoostingClassifier",
+  "trained_at": "2026-11-02T09:11:09.645685Z",
+  "train_samples": 1125,
+  "test_samples": 375,
+  "accuracy": 0.8827,
+  "precision": 0.907,
+  "recall": 0.967,
+  "roc_auc": 0.7528,
+  "feature_importances": {
+    "distance_km": 0.2915,
+    "days_since_last_donation": 0.2539,
+    "past_acceptance_rate": 0.2312,
+    "request_hour": 0.0756,
+    "urgency_level": 0.0405,
+    "past_requests_count": 0.1073
+  }
+}

@@ -4,51 +4,66 @@
  * Blood Donor Finder REST API
  */
 
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
+date_default_timezone_set('Asia/Kolkata');
 
-// Handle preflight OPTIONS request
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit();
+// Helper to load .env if present
+if (!function_exists('loadEnvFile')) {
+    function loadEnvFile(string $path): void {
+        if (!file_exists($path)) {
+            return;
+        }
+        $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        foreach ($lines as $line) {
+            $line = trim($line);
+            if (empty($line) || str_starts_with($line, '#')) {
+                continue;
+            }
+            if (str_contains($line, '=')) {
+                [$key, $val] = explode('=', $line, 2);
+                $key = trim($key);
+                $val = trim($val);
+                if (!array_key_exists($key, $_SERVER) && !array_key_exists($key, $_ENV)) {
+                    putenv("{$key}={$val}");
+                    $_ENV[$key] = $val;
+                    $_SERVER[$key] = $val;
+                }
+            }
+        }
+    }
 }
+
+loadEnvFile(__DIR__ . '/../.env');
 
 class Database {
     private static ?PDO $instance = null;
 
-    private static string $host = '127.0.0.1';
-    private static string $port = '3306';
-    private static string $dbName = 'blooddonor_db';
-    private static string $username = 'root';
-    private static string $password = '';
-    private static string $charset = 'utf8mb4';
-
     public static function getConnection(): PDO {
         if (self::$instance === null) {
-            // Check for environment variable overrides
-            $host = getenv('DB_HOST') ?: self::$host;
-            $port = getenv('DB_PORT') ?: self::$port;
-            $dbName = getenv('DB_NAME') ?: self::$dbName;
-            $username = getenv('DB_USER') ?: self::$username;
-            $password = getenv('DB_PASS') !== false ? getenv('DB_PASS') : self::$password;
+            $host = getenv('DB_HOST') ?: '127.0.0.1';
+            $port = getenv('DB_PORT') ?: '3306';
+            $dbName = getenv('DB_NAME') ?: 'blood_donor_finder';
+            $username = getenv('DB_USER') ?: 'root';
+            $password = getenv('DB_PASS') !== false ? getenv('DB_PASS') : '';
+            $charset = 'utf8mb4';
 
-            $dsn = "mysql:host={$host};port={$port};dbname={$dbName};charset=" . self::$charset;
+            $dsn = "mysql:host={$host};port={$port};dbname={$dbName};charset={$charset}";
             $options = [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES => false,
+                PDO::MYSQL_ATTR_INIT_COMMAND => "SET time_zone = '+05:30'",
             ];
 
             try {
                 self::$instance = new PDO($dsn, $username, $password, $options);
             } catch (PDOException $e) {
                 http_response_code(500);
+                header('Content-Type: application/json; charset=utf-8');
                 echo json_encode([
                     'success' => false,
                     'message' => 'Database connection failed: ' . $e->getMessage(),
                     'data' => null
-                ]);
+                ], JSON_UNESCAPED_UNICODE);
                 exit();
             }
         }
@@ -56,4 +71,3 @@ class Database {
         return self::$instance;
     }
 }
-
