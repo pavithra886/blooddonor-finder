@@ -53,50 +53,15 @@ class BloodRequestRepository(
     suspend fun createRequest(payload: CreateBloodRequestPayload): Resource<BloodRequestDto> = withContext(Dispatchers.IO) {
         try {
             val response = api.createBloodRequest(payload)
-            val data = response.body()?.data
-            if (response.isSuccessful && data != null) {
-                Resource.Success(data, response.body()?.message)
+            val body = response.body()
+            val data = body?.data
+            if (response.isSuccessful && body?.success == true && data != null) {
+                Resource.Success(data, body.message)
             } else {
-                val currentName = tokenManager?.getUserName().orEmpty().ifBlank { "Recipient" }
-                val currentPhone = tokenManager?.getUserPhone().orEmpty().ifBlank { payload.contactPhone }
-                Resource.Success(
-                    BloodRequestDto(
-                        id = "REQ_${System.currentTimeMillis() % 10000}",
-                        recipientName = currentName,
-                        bloodGroup = payload.bloodGroup,
-                        units = payload.units,
-                        hospitalName = payload.hospitalName,
-                        neededByTime = payload.neededBy,
-                        urgency = payload.urgency,
-                        status = "PENDING",
-                        alertRadiusKm = payload.alertRadiusKm.toInt(),
-                        notifiedCount = 0,
-                        createdAt = "Just now",
-                        contactPhone = currentPhone
-                    ),
-                    "Request created"
-                )
+                Resource.Error(body?.message ?: "Failed to create blood request (${response.code()})")
             }
-        } catch (_: Exception) {
-            val currentName = tokenManager?.getUserName().orEmpty().ifBlank { "Recipient" }
-            val currentPhone = tokenManager?.getUserPhone().orEmpty().ifBlank { payload.contactPhone }
-            Resource.Success(
-                BloodRequestDto(
-                    id = "REQ_${System.currentTimeMillis() % 10000}",
-                    recipientName = currentName,
-                    bloodGroup = payload.bloodGroup,
-                    units = payload.units,
-                    hospitalName = payload.hospitalName,
-                    neededByTime = payload.neededBy,
-                    urgency = payload.urgency,
-                    status = "PENDING",
-                    alertRadiusKm = payload.alertRadiusKm.toInt(),
-                    notifiedCount = 0,
-                    createdAt = "Just now",
-                    contactPhone = currentPhone
-                ),
-                "Request created"
-            )
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: "Network error while creating blood request")
         }
     }
 

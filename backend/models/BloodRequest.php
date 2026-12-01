@@ -95,7 +95,7 @@ class BloodRequestModel {
         return $row ? $this->findById((int)$row['id']) : null;
     }
 
-    public function listRequests(?string $status = null, int $page = 1, int $limit = 20, ?string $type = null, ?int $recipientId = null): array {
+    public function listRequests(?string $status = null, int $page = 1, int $limit = 20, ?string $type = null, ?int $recipientId = null, string $role = 'Recipient'): array {
         $offset = ($page - 1) * $limit;
         $sql = "
             SELECT r.*, u.full_name as recipient_name, u.phone as recipient_phone,
@@ -105,12 +105,33 @@ class BloodRequestModel {
             INNER JOIN users u ON u.id = r.recipient_id
             LEFT JOIN users d ON d.id = COALESCE(r.selected_donor_id, r.accepted_donor_id)
             WHERE COALESCE(u.is_demo, 0) = 0
+              AND r.status != 'CANCELLED'
         ";
 
         $params = [];
         if ($recipientId !== null && $recipientId > 0) {
-            $sql .= " AND r.recipient_id = :recipient_id";
-            $params['recipient_id'] = $recipientId;
+            if (strcasecmp($role, 'Donor') === 0) {
+                $sql .= " AND (
+                    EXISTS (SELECT 1 FROM request_donor_matches m WHERE m.request_id = r.id AND m.donor_id = :user_id_match)
+                    OR r.selected_donor_id = :user_id_sel
+                    OR r.accepted_donor_id = :user_id_acc
+                )";
+                $params['user_id_match'] = $recipientId;
+                $params['user_id_sel'] = $recipientId;
+                $params['user_id_acc'] = $recipientId;
+            } else {
+                $sql .= " AND r.recipient_id = :recipient_id
+                          AND (
+                              EXISTS (
+                                  SELECT 1 FROM request_donor_matches m
+                                  INNER JOIN donors dn ON dn.user_id = m.donor_id
+                                  WHERE m.request_id = r.id
+                              )
+                              OR (r.selected_donor_id IS NOT NULL AND r.selected_donor_id > 0)
+                              OR (r.accepted_donor_id IS NOT NULL AND r.accepted_donor_id > 0)
+                          )";
+                $params['recipient_id'] = $recipientId;
+            }
         }
 
         if (!empty($status) && strtoupper($status) !== 'ALL') {
@@ -144,53 +165,81 @@ class BloodRequestModel {
         return array_map([$this, 'formatRow'], $stmt->fetchAll());
     }
 
-    public function getRequestStats(int $userId): array {
-        // 1. Total registered donors in database
+    public function getRequestStats(int $userId, string $role = 'Recipient'): array {
+        // 1. Total registered available donors in dedicated donors table
         $stmtDonors = $this->db->query("
-            SELECT COUNT(*) FROM users 
-            WHERE (`current_role` = 'Donor' OR `is_available` = 1)
+            SELECT COUNT(*) FROM donors d
+            INNER JOIN users u ON u.id = d.user_id
+            WHERE d.availability_status = 'available'
+              AND u.`current_role` = 'Donor'
+              AND u.is_available = 1
+              AND COALESCE(u.is_demo, 0) = 0
         ");
         $totalDonors = (int)($stmtDonors ? $stmtDonors->fetchColumn() : 0);
 
-        // 2. Pending: requests belonging to recipient not yet accepted by any donor
+        $isDonor = (strcasecmp($role, 'Donor') === 0);
+        if ($isDonor) {
+            $scopeWhere = "
+                INNER JOIN users u ON u.id = r.recipient_id
+                WHERE COALESCE(u.is_demo, 0) = 0
+                  AND r.status != 'CANCELLED'
+                  AND r.status != 'EXPIRED'
+                  AND (
+                      EXISTS (SELECT 1 FROM request_donor_matches m WHERE m.request_id = r.id AND m.donor_id = :uid_m)
+                      OR r.selected_donor_id = :uid_s
+                      OR r.accepted_donor_id = :uid_a
+                  )
+            ";
+            $scopeParams = ['uid_m' => $userId, 'uid_s' => $userId, 'uid_a' => $userId];
+        } else {
+            $scopeWhere = "
+                INNER JOIN users u ON u.id = r.recipient_id
+                WHERE COALESCE(u.is_demo, 0) = 0
+                  AND r.recipient_id = :uid
+                  AND r.status != 'CANCELLED'
+                  AND r.status != 'EXPIRED'
+                  AND (
+                      EXISTS (
+                          SELECT 1 FROM request_donor_matches m
+                          INNER JOIN donors dn ON dn.user_id = m.donor_id
+                          WHERE m.request_id = r.id
+                      )
+                      OR (r.selected_donor_id IS NOT NULL AND r.selected_donor_id > 0)
+                      OR (r.accepted_donor_id IS NOT NULL AND r.accepted_donor_id > 0)
+                  )
+            ";
+            $scopeParams = ['uid' => $userId];
+        }
+
+        // 2. Pending
         $stmtPending = $this->db->prepare("
             SELECT COUNT(*) FROM blood_requests r
-            WHERE r.recipient_id = :uid
+            {$scopeWhere}
               AND r.status IN ('PENDING', 'MATCHED')
               AND r.accepted_donor_id IS NULL
               AND (r.selected_donor_id IS NULL OR r.selected_donor_id = 0)
         ");
-        $stmtPending->execute(['uid' => $userId]);
+        $stmtPending->execute($scopeParams);
         $pending = (int)$stmtPending->fetchColumn();
 
-        // 3. Accepted: requests accepted by a registered donor
-        // If no donors have registered, this must be 0
-        if ($totalDonors === 0) {
-            $accepted = 0;
-        } else {
-            $stmtAccepted = $this->db->prepare("
-                SELECT COUNT(*) FROM blood_requests r
-                INNER JOIN users d ON d.id = COALESCE(r.accepted_donor_id, r.selected_donor_id)
-                WHERE r.recipient_id = :uid
-                  AND r.status IN ('ACCEPTED', 'DONOR_SELECTED', 'TRAVELLING', 'REACHED_HOSPITAL', 'SCREENING')
-                  AND (r.accepted_donor_id IS NOT NULL OR (r.selected_donor_id IS NOT NULL AND r.selected_donor_id > 0))
-                  AND r.status != 'FULFILLED'
-                  AND r.status != 'CANCELLED'
-                  AND r.status != 'EXPIRED'
-            ");
-            $stmtAccepted->execute(['uid' => $userId]);
-            $accepted = (int)$stmtAccepted->fetchColumn();
-        }
+        // 3. Accepted
+        $stmtAccepted = $this->db->prepare("
+            SELECT COUNT(*) FROM blood_requests r
+            {$scopeWhere}
+              AND r.status IN ('ACCEPTED', 'DONOR_SELECTED', 'TRAVELLING', 'REACHED_HOSPITAL', 'SCREENING')
+              AND (r.accepted_donor_id IS NOT NULL OR (r.selected_donor_id IS NOT NULL AND r.selected_donor_id > 0))
+              AND r.status != 'FULFILLED'
+        ");
+        $stmtAccepted->execute($scopeParams);
+        $accepted = (int)$stmtAccepted->fetchColumn();
 
-        // 4. Fulfilled: completed blood requests
+        // 4. Fulfilled
         $stmtFulfilled = $this->db->prepare("
             SELECT COUNT(*) FROM blood_requests r
-            WHERE r.recipient_id = :uid
+            {$scopeWhere}
               AND (r.status = 'FULFILLED' OR (r.units_fulfilled > 0 AND r.units_fulfilled >= r.units_needed))
-              AND r.status != 'CANCELLED'
-              AND r.status != 'EXPIRED'
         ");
-        $stmtFulfilled->execute(['uid' => $userId]);
+        $stmtFulfilled->execute($scopeParams);
         $fulfilled = (int)$stmtFulfilled->fetchColumn();
 
         $hasDonorActivity = ($totalDonors > 0 && ($accepted > 0 || $fulfilled > 0));

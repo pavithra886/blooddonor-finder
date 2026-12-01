@@ -975,8 +975,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 is Resource.Error -> {
-                    _statusMessage.value = res.message
-                    onSuccess("BL1042")
+                    _statusMessage.value = res.message ?: "Failed to create emergency request"
                 }
                 else -> {}
             }

@@ -52,30 +52,16 @@ class RequestController {
      * GET /requests?status=pending|accepted|fulfilled (Screen 22)
      */
     public function list(): void {
-        $auth = AuthMiddleware::optional();
-        $userId = $auth ? (int)$auth['id'] : (isset($_GET['user_id']) ? (int)$_GET['user_id'] : null);
+        $auth = AuthMiddleware::authenticate();
+        $userId = (int)$auth['id'];
+        $role = $auth['current_role'] ?? 'Recipient';
         $status = $_GET['status'] ?? null;
         $type = $_GET['type'] ?? null;
         $page = intval($_GET['page'] ?? 1);
         $limit = intval($_GET['limit'] ?? 20);
 
-        if (!$userId || $userId <= 0) {
-            Response::success('Blood requests', [
-                'count' => 0,
-                'requests' => [],
-                'stats' => [
-                    'pending' => 0,
-                    'accepted' => 0,
-                    'fulfilled' => 0,
-                    'has_donor_activity' => false,
-                    'registered_donors_count' => 0
-                ]
-            ]);
-            return;
-        }
-
-        $list = $this->model->listRequests($status, $page, $limit, $type, $userId);
-        $stats = $this->model->getRequestStats($userId);
+        $list = $this->model->listRequests($status, $page, $limit, $type, $userId, $role);
+        $stats = $this->model->getRequestStats($userId, $role);
 
         Response::success('Blood requests', [
             'count' => count($list),
@@ -88,20 +74,11 @@ class RequestController {
      * GET /requests/stats
      */
     public function stats(): void {
-        $auth = AuthMiddleware::optional();
-        $userId = $auth ? (int)$auth['id'] : (isset($_GET['user_id']) ? (int)$_GET['user_id'] : null);
-        if (!$userId) {
-            Response::success('Request statistics', [
-                'pending' => 0,
-                'accepted' => 0,
-                'fulfilled' => 0,
-                'has_donor_activity' => false,
-                'registered_donors_count' => 0
-            ]);
-            return;
-        }
+        $auth = AuthMiddleware::authenticate();
+        $userId = (int)$auth['id'];
+        $role = $auth['current_role'] ?? 'Recipient';
 
-        $stats = $this->model->getRequestStats($userId);
+        $stats = $this->model->getRequestStats($userId, $role);
         Response::success('Request statistics', $stats);
     }
 
