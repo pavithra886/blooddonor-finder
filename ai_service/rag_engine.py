@@ -132,10 +132,16 @@ class BloodRagEngine:
         if not gemini_key:
             return None, "AI_CONFIGURATION_ERROR", "GEMINI_API_KEY is not configured. Please set a valid GEMINI_API_KEY in ai_service/.env."
 
-        primary_model = (os.getenv("GEMINI_MODEL") or "gemini-3.8-flash").strip() or "gemini-3.8-flash"
-        candidate_models = [primary_model]
-        if primary_model != "gemini-flash-latest":
-            candidate_models.append("gemini-flash-latest")
+        primary_model = (os.getenv("GEMINI_MODEL") or "gemini-flash-lite-latest").strip() or "gemini-flash-lite-latest"
+        candidate_models = []
+        for m in [
+            primary_model,
+            "gemini-flash-lite-latest",
+            "gemini-flash-latest",
+            "gemini-3.5-flash",
+        ]:
+            if m and m not in candidate_models:
+                candidate_models.append(m)
 
         import httpx
         system_instruction = (
@@ -161,14 +167,13 @@ class BloodRagEngine:
             "generationConfig": {
                 "temperature": 0.2,
                 "maxOutputTokens": 800,
-                "thinkingConfig": {"thinkingBudget": 0},
             },
         }
 
         last_err = ("AI_GENERATION_ERROR", "Gemini API request failed.")
         for model_name in candidate_models:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={gemini_key}"
-            req_timeout = 8.0 if (model_name == "gemini-3.8-flash" and len(candidate_models) > 1) else 20.0
+            req_timeout = 15.0
             try:
                 with httpx.Client(timeout=req_timeout) as client:
                     resp = client.post(url, json=payload)
@@ -183,8 +188,12 @@ class BloodRagEngine:
                                     return text, None, None
                         last_err = ("AI_GENERATION_ERROR", "Gemini API returned an empty response.")
                         continue
-                    if resp.status_code in (400, 401, 403):
+                    if resp.status_code in (401, 403) or (resp.status_code == 400 and "API_KEY_INVALID" in resp.text):
                         return None, "AI_INVALID_API_KEY", "The configured GEMINI_API_KEY is invalid or lacks permission. Please verify ai_service/.env."
+                    if resp.status_code == 400:
+                        print(f"[AI RagEngine] Gemini API HTTP 400 on {model_name}: {resp.text[:200]}")
+                        last_err = ("AI_GENERATION_ERROR", f"Gemini API rejected request on {model_name}.")
+                        continue
                     if resp.status_code == 429:
                         last_err = ("AI_QUOTA_EXCEEDED", "Gemini API rate limit or quota exceeded. Please wait and try again.")
                         continue
@@ -321,6 +330,27 @@ class BloodRagEngine:
                 "sources": merged_sources or ["WHO Guidelines", "NBTC India"],
                 "suggested_followups": self.derive_dynamic_followups(reformulated_query, top_chunk)
             }
+
+        # Resilient RAG Fallback: When Gemini API is temporarily overloaded/rate-limited/timed out,
+        # serve a structured educational answer grounded in the retrieved WHO / NBTC knowledge chunks.
+        if err_code != "AI_INVALID_API_KEY" and context_blocks:
+            fallback_sections = []
+            for chunk, score in retrieved:
+                if score >= min_score * 0.7:
+                    fallback_sections.append(f"**{chunk['title']}**\n{chunk['content']}")
+            if fallback_sections:
+                grounded_reply = (
+                    "Based on verified **WHO & NBTC Blood Transfusion Guidelines**:\n\n"
+                    + "\n\n".join(fallback_sections[:2])
+                    + "\n\n*Note: Final donor eligibility and compatibility always require clinical screening and hospital cross-matching.*"
+                )
+                return {
+                    "reply": grounded_reply,
+                    "disclaimer": SAFETY_DISCLAIMER,
+                    "is_emergency": False,
+                    "sources": merged_sources or ["WHO Guidelines", "NBTC India"],
+                    "suggested_followups": self.derive_dynamic_followups(reformulated_query, top_chunk)
+                }
 
         return {
             "error": err_code or "AI_GENERATION_ERROR",

@@ -237,11 +237,21 @@ class RequestController {
             Response::notFound('Blood request not found');
         }
 
-        $ok = $this->model->cancelRequest((int)$req['numericId'], (int)$auth['id']);
-        if (!$ok) {
-            Response::error('Unable to cancel request. Only the requester can cancel it.', 403);
+        $result = $this->model->cancelRequest((int)$req['numericId'], (int)$auth['id']);
+        if ($result === 'forbidden') {
+            Response::error('You are not authorized to cancel this blood request.', 403);
+        } elseif ($result === 'already_cancelled') {
+            Response::error('This blood request is already cancelled.', 409);
+        } elseif ($result === 'fulfilled') {
+            Response::error('Fulfilled blood requests cannot be cancelled.', 400);
+        } elseif ($result !== 'cancelled') {
+            Response::error('Unable to cancel blood request.', 500);
         }
-        Response::success('Request cancelled');
+
+        Response::success('Blood request cancelled successfully', [
+            'request_id' => $req['id'],
+            'status' => 'CANCELLED'
+        ]);
     }
 
     /**

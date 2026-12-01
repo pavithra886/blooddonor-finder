@@ -64,13 +64,14 @@ fun RecipientDashboardScreen(
     }
 
     if (showEditDialog) {
-        var editName by remember(recipientName) { mutableStateOf(recipientName) }
-        var editPhone by remember(recipientPhone) { mutableStateOf(recipientPhone) }
-        var editBloodGroup by remember(recipientBloodGroup) { mutableStateOf(recipientBloodGroup.ifBlank { "O+" }) }
-        var editArea by remember(displayArea) { mutableStateOf(displayArea) }
-        var editAge by remember(recipientAge) { mutableStateOf(if (recipientAge > 0) recipientAge.toString() else "") }
-        var editGender by remember(recipientGender) { mutableStateOf(recipientGender.ifBlank { "Other" }) }
-        var ageError by remember { mutableStateOf<String?>(null) }
+        var editName by remember(recipientName, showEditDialog) { mutableStateOf(recipientName) }
+        var editPhone by remember(recipientPhone, showEditDialog) { mutableStateOf(recipientPhone) }
+        var editBloodGroup by remember(recipientBloodGroup, showEditDialog) { mutableStateOf(recipientBloodGroup.ifBlank { "O+" }) }
+        var editArea by remember(displayArea, showEditDialog) { mutableStateOf(displayArea) }
+        var editAge by remember(recipientAge, showEditDialog) { mutableStateOf(if (recipientAge > 0) recipientAge.toString() else "") }
+        var editGender by remember(recipientGender, showEditDialog) { mutableStateOf(recipientGender.ifBlank { "Other" }) }
+        var ageError by remember(showEditDialog) { mutableStateOf<String?>(null) }
+        var phoneError by remember(showEditDialog) { mutableStateOf<String?>(null) }
         var isGroupDropdownExpanded by remember { mutableStateOf(false) }
         var isGenderDropdownExpanded by remember { mutableStateOf(false) }
         val bloodGroups = listOf("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-")
@@ -105,10 +106,15 @@ fun RecipientDashboardScreen(
 
                     OutlinedTextField(
                         value = editPhone,
-                        onValueChange = { editPhone = it },
+                        onValueChange = {
+                            editPhone = it
+                            phoneError = null
+                        },
                         label = { Text("Emergency Contact Phone") },
                         placeholder = { Text("+91 90437 38837") },
                         leadingIcon = { Icon(Icons.Outlined.Phone, contentDescription = null, tint = BloodRedPrimary) },
+                        isError = phoneError != null,
+                        supportingText = phoneError?.let { err -> { Text(err, color = BloodRedPrimary) } },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -214,6 +220,11 @@ fun RecipientDashboardScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        val digits = editPhone.filter { it.isDigit() }
+                        if (editPhone.isNotBlank() && digits.length < 10) {
+                            phoneError = "Enter a valid mobile number (at least 10 digits)."
+                            return@Button
+                        }
                         val parsedAge = editAge.trim().toIntOrNull()
                         if (editAge.isNotBlank() && (parsedAge == null || parsedAge < 1 || parsedAge > 120)) {
                             ageError = "Age must be between 1 and 120."
@@ -264,6 +275,8 @@ fun RecipientDashboardScreen(
             // Header
             AppScreenHeader(
                 title = "Recipient Portal",
+                showLogo = true,
+                horizontalPadding = 0.dp,
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
@@ -282,11 +295,13 @@ fun RecipientDashboardScreen(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                             )
                         }
-                        IconButton(onClick = onSettingsClick) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        IconButton(onClick = onSettingsClick, modifier = Modifier.size(36.dp)) {
                             Icon(
                                 imageVector = Icons.Outlined.Settings,
                                 contentDescription = "Settings",
-                                tint = BloodRedPrimary
+                                tint = BloodRedPrimary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }

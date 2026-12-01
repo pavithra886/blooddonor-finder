@@ -1,5 +1,6 @@
 package com.example.blooddonorfinder3.ui.navigation
 
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -7,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -49,6 +51,16 @@ fun AppNavGraph(
     val isLoading by viewModel.isLoading.collectAsState()
     val donors by viewModel.donorsFlow.collectAsState()
     val selectedProfileDonor by viewModel.selectedProfileDonor.collectAsState()
+    val statusMessage by viewModel.statusMessage.collectAsState()
+    val context = LocalContext.current
+
+    LaunchedEffect(statusMessage) {
+        val msg = statusMessage
+        if (!msg.isNullOrBlank()) {
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            viewModel.clearStatusMessage()
+        }
+    }
 
     var selectedRoleChoice by remember { mutableStateOf("Recipient") }
 
@@ -479,29 +491,18 @@ fun AppNavGraph(
 
         // 24 Donor Accepted
         composable(ScreenRoutes.DONOR_ACCEPTED) {
-            val fallbackDonor = topDonor ?: Donor(
-                id = "demo_1",
-                name = "Karthik Ramanathan",
-                initials = "KR",
-                age = 28,
-                location = "T. Nagar, Chennai",
-                distanceKm = 1.8,
-                bloodGroup = "O+",
-                score = 96,
-                lastDonation = "3 mos ago",
-                phone = "+91 98401 23451",
-                bio = "Ready to donate in Chennai emergency",
-                isAvailable = true,
-                daysRested = 110
-            )
-            DonorAcceptedScreen(
-                donor = fallbackDonor,
-                viewModel = viewModel,
-                onCallDonorClick = { navController.navigate(ScreenRoutes.CONTACT_DONOR_SHEET) },
-                onOpenTimelineClick = { navController.navigate(ScreenRoutes.REQUEST_TIMELINE) },
-                onBackClick = { navController.popBackStack() },
-                onNavigateBottom = { route -> navController.navigate(route) }
-            )
+            if (topDonor != null) {
+                DonorAcceptedScreen(
+                    donor = topDonor,
+                    viewModel = viewModel,
+                    onCallDonorClick = { navController.navigate(ScreenRoutes.CONTACT_DONOR_SHEET) },
+                    onOpenTimelineClick = { navController.navigate(ScreenRoutes.REQUEST_TIMELINE) },
+                    onBackClick = { navController.popBackStack() },
+                    onNavigateBottom = { route -> navController.navigate(route) }
+                )
+            } else {
+                LaunchedEffect(Unit) { navController.popBackStack() }
+            }
         }
 
         // 25 Donor Map View
@@ -734,12 +735,21 @@ fun AppNavGraph(
 
         // 32 Settings (Registered under both "settings" and "settings_help")
         val renderSettingsScreen = @Composable {
+            val userAge by viewModel.userAge.collectAsState()
+            val userGender by viewModel.userGender.collectAsState()
+
+            LaunchedEffect(Unit) {
+                viewModel.refreshUserProfile()
+            }
+
             SettingsHelpScreen(
                 userName = userName,
                 userPhone = userPhone,
                 userBloodGroup = userBloodGroup,
                 userArea = userArea,
                 userRole = userRole,
+                userAge = userAge,
+                userGender = userGender,
                 isDemoMode = isDemoMode,
                 onToggleDemoMode = { viewModel.toggleDemoMode(it) },
                 notificationsEnabled = notificationsEnabled,
@@ -770,8 +780,8 @@ fun AppNavGraph(
                         }
                     })
                 },
-                onSaveProfile = { name, phone, bloodGroup, area ->
-                    viewModel.updateProfile(name, bloodGroup, area, phone)
+                onSaveProfile = { name, phone, bloodGroup, area, age, gender ->
+                    viewModel.updateProfile(name, bloodGroup, area, phone, age, gender)
                 },
                 onNavigateBottom = { route -> navController.navigate(route) }
             )

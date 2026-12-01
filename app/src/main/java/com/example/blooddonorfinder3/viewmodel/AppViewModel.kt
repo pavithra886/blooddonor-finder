@@ -59,10 +59,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _userRole = MutableStateFlow(tokenManager.getUserRole())
     val userRole: StateFlow<String> = _userRole.asStateFlow()
 
-    private val _userAge = MutableStateFlow(0)
+    private val _userAge = MutableStateFlow(tokenManager.getUserAge())
     val userAge: StateFlow<Int> = _userAge.asStateFlow()
 
-    private val _userGender = MutableStateFlow("")
+    private val _userGender = MutableStateFlow(tokenManager.getUserGender())
     val userGender: StateFlow<String> = _userGender.asStateFlow()
 
     // Host Server IP configuration
@@ -225,6 +225,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
+    fun clearStatusMessage() {
+        _statusMessage.value = null
+    }
+
     init {
         // Initial data sync
         loadHomeFeed()
@@ -240,32 +244,41 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    @Volatile
+    private var isProfileUpdating = false
+
+    private fun applyUserProfile(u: UserProfileDto) {
+        if (u.fullName.isNotBlank()) _userName.value = u.fullName
+        _userPhone.value = u.phone?.trim().orEmpty()
+        if (u.bloodGroup.isNotBlank()) _userBloodGroup.value = u.bloodGroup.trim().uppercase()
+        if (u.areaName.isNotBlank()) _userArea.value = u.areaName
+        if (u.currentRole.isNotBlank()) _userRole.value = u.currentRole
+        if (u.age > 0) _userAge.value = u.age
+        if (u.gender.isNotBlank()) _userGender.value = u.gender
+        _isDonorAvailable.value = u.isAvailable
+        tokenManager.updateProfile(
+            name = u.fullName.takeIf { it.isNotBlank() },
+            phone = u.phone?.trim(),
+            role = u.currentRole.takeIf { it.isNotBlank() },
+            bloodGroup = u.bloodGroup.takeIf { it.isNotBlank() }?.trim()?.uppercase(),
+            area = u.areaName.takeIf { it.isNotBlank() },
+            age = u.age.takeIf { it > 0 },
+            gender = u.gender.takeIf { it.isNotBlank() }
+        )
+    }
+
     /**
      * Fetches the authenticated user's exact profile from MySQL (/me) so age, gender,
      * phone, blood group, area, and availability are never stale.
      */
     fun refreshUserProfile() {
-        if (!tokenManager.isLoggedIn()) return
+        if (!tokenManager.isLoggedIn() || isProfileUpdating) return
         viewModelScope.launch {
             try {
                 val res = api.getProfile()
                 val u = res.body()?.data
-                if (res.isSuccessful && res.body()?.success == true && u != null) {
-                    if (u.fullName.isNotBlank()) _userName.value = u.fullName
-                    _userPhone.value = u.phone?.trim().orEmpty()
-                    if (u.bloodGroup.isNotBlank()) _userBloodGroup.value = u.bloodGroup.trim().uppercase()
-                    if (u.areaName.isNotBlank()) _userArea.value = u.areaName
-                    if (u.currentRole.isNotBlank()) _userRole.value = u.currentRole
-                    _userAge.value = u.age
-                    _userGender.value = u.gender
-                    _isDonorAvailable.value = u.isAvailable
-                    tokenManager.updateProfile(
-                        name = u.fullName.takeIf { it.isNotBlank() },
-                        phone = u.phone?.trim(),
-                        role = u.currentRole.takeIf { it.isNotBlank() },
-                        bloodGroup = u.bloodGroup.takeIf { it.isNotBlank() }?.trim()?.uppercase(),
-                        area = u.areaName.takeIf { it.isNotBlank() }
-                    )
+                if (!isProfileUpdating && res.isSuccessful && res.body()?.success == true && u != null) {
+                    applyUserProfile(u)
                 }
             } catch (_: Exception) {
             }
@@ -379,18 +392,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             when (val res = requestRepo.getHomeFeed()) {
                 is Resource.Success -> {
                     res.data?.let { feed ->
-                        if (feed.userName.isNotBlank()) _userName.value = feed.userName
-                        if (feed.userArea.isNotBlank() && !feed.userArea.contains("Bengaluru", ignoreCase = true)) {
-                            _userArea.value = feed.userArea
+                        // Only hydrate from home feed if user is logged in and local profile is empty;
+                        // never overwrite user-edited profile details with generic /home fallbacks.
+                        if (tokenManager.isLoggedIn()) {
+                            if (_userName.value.isBlank() && feed.userName.isNotBlank() && feed.userName != "User") {
+                                _userName.value = feed.userName
+                            }
+                            if (_userArea.value.isBlank() && feed.userArea.isNotBlank() && !feed.userArea.contains("Bengaluru", ignoreCase = true)) {
+                                _userArea.value = feed.userArea
+                            }
                         }
-                        if (feed.userBloodGroup.isNotBlank()) {
-                            _userBloodGroup.value = feed.userBloodGroup.trim().uppercase()
-                        }
-                        tokenManager.updateProfile(
-                            name = feed.userName.takeIf { it.isNotBlank() },
-                            bloodGroup = feed.userBloodGroup.takeIf { it.isNotBlank() }?.trim()?.uppercase(),
-                            area = feed.userArea.takeIf { it.isNotBlank() && !it.contains("Bengaluru", ignoreCase = true) }
-                        )
 
                         feed.activeRequest?.let { r ->
                             _activeRequest.value = BloodRequest(
@@ -1078,13 +1089,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             _isLoading.value = true
             when (val res = authRepo.loginWithEmail(email, pass)) {
                 is Resource.Success -> {
-                    res.data?.user?.let { u ->
-                        _userName.value = u.fullName
-                        _userPhone.value = u.phone ?: ""
-                        _userBloodGroup.value = u.bloodGroup
-                        _userArea.value = u.areaName
-                        _userRole.value = u.currentRole
-                    }
+                    res.data?.user?.let { u -> applyUserProfile(u) }
                     onSuccess()
                 }
                 is Resource.Error -> {
@@ -1101,13 +1106,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             _isLoading.value = true
             when (val res = authRepo.registerWithEmail(name, email, pass, role)) {
                 is Resource.Success -> {
-                    res.data?.user?.let { u ->
-                        _userName.value = u.fullName
-                        _userPhone.value = u.phone ?: ""
-                        _userBloodGroup.value = u.bloodGroup
-                        _userArea.value = u.areaName
-                        _userRole.value = u.currentRole
-                    }
+                    res.data?.user?.let { u -> applyUserProfile(u) }
                     onSuccess()
                 }
                 is Resource.Error -> {
@@ -1143,13 +1142,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             _isLoading.value = true
             when (val res = authRepo.verifyOtp(phone, code)) {
                 is Resource.Success -> {
-                    res.data?.user?.let { u ->
-                        _userName.value = u.fullName
-                        _userPhone.value = u.phone ?: phone
-                        _userBloodGroup.value = u.bloodGroup
-                        _userArea.value = u.areaName
-                        _userRole.value = u.currentRole
-                    }
+                    res.data?.user?.let { u -> applyUserProfile(u) }
                     geofenceManager.refreshGeofences()
                     LocationUpdateWorker.schedulePeriodic(getApplication())
                     onSuccess()
@@ -1269,41 +1262,38 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         gender: String? = null,
         dateOfBirth: String? = null
     ) {
-        _userName.value = name
-        _userBloodGroup.value = group
-        _userArea.value = area
-        _userPhone.value = phone
-        if (age != null && age > 0) _userAge.value = age
-        if (!gender.isNullOrBlank()) _userGender.value = gender
-        tokenManager.updateProfile(name = name, phone = phone, bloodGroup = group, area = area)
-
         viewModelScope.launch {
+            isProfileUpdating = true
             try {
                 val res = api.updateProfile(
                     UpdateProfileRequest(
-                        fullName = name.trim(),
+                        fullName = name.trim().ifBlank { null },
                         phone = phone.trim().ifBlank { null },
                         bloodGroup = group.trim().ifBlank { null },
                         age = age?.takeIf { it > 0 },
                         dateOfBirth = dateOfBirth?.trim()?.ifBlank { null },
                         gender = gender?.trim()?.ifBlank { null },
-                        areaName = area.trim(),
+                        areaName = area.trim().ifBlank { null },
                         currentRole = _userRole.value
                     )
                 )
                 if (res.isSuccessful && res.body()?.success == true) {
-                    res.body()?.data?.let { u ->
-                        _userAge.value = u.age
-                        _userGender.value = u.gender
-                        if (u.bloodGroup.isNotBlank()) _userBloodGroup.value = u.bloodGroup.trim().uppercase()
-                    }
+                    res.body()?.data?.let { u -> applyUserProfile(u) }
                     _statusMessage.value = "Profile saved"
                     loadDonors()
                 } else {
-                    _statusMessage.value = res.body()?.message ?: "Failed to save profile to server"
+                    val errBody = res.errorBody()?.string()
+                    val serverMsg = try {
+                        if (!errBody.isNullOrBlank()) org.json.JSONObject(errBody).optString("message") else null
+                    } catch (_: Exception) { null }
+                    _statusMessage.value = serverMsg?.takeIf { it.isNotBlank() }
+                        ?: res.body()?.message
+                        ?: "Failed to save profile to server"
                 }
             } catch (e: Exception) {
                 _statusMessage.value = "Network error saving profile"
+            } finally {
+                isProfileUpdating = false
             }
         }
     }
@@ -1319,8 +1309,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun logout(onComplete: () -> Unit) {
+        stopDonorLocationSharing()
         authRepo.logout()
         geofenceManager.removeAllGeofences()
+        _userName.value = ""
+        _userPhone.value = ""
+        _userBloodGroup.value = "O+"
+        _userArea.value = ""
+        _userRole.value = "Recipient"
+        _userAge.value = 0
+        _userGender.value = ""
+        _userRequests.value = emptyList()
+        _activeRequest.value = null
+        _donorsList.value = emptyList()
+        _requestStats.value = RequestStatsDto(0, 0, 0, false, 0)
         onComplete()
     }
 
@@ -1333,6 +1335,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _isUserRequestsLoading = MutableStateFlow(false)
     val isUserRequestsLoading: StateFlow<Boolean> = _isUserRequestsLoading.asStateFlow()
+
+    private val _cancellingRequestId = MutableStateFlow<String?>(null)
+    val cancellingRequestId: StateFlow<String?> = _cancellingRequestId.asStateFlow()
 
     fun loadRequestStats() {
         viewModelScope.launch {
@@ -1390,6 +1395,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cancelRequest(requestId: String, onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
+            _cancellingRequestId.value = requestId
             when (val res = requestRepo.cancelRequest(requestId)) {
                 is Resource.Success -> {
                     _userRequests.value = _userRequests.value.map {
@@ -1398,15 +1404,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     if (_activeRequest.value?.id == requestId) {
                         _activeRequest.value = null
                     }
+                    _statusMessage.value = "Blood request cancelled."
                     loadRequestStats()
                     loadUserRequests()
                     onSuccess()
                 }
                 is Resource.Error -> {
-                    _statusMessage.value = res.message
+                    _statusMessage.value = res.message ?: "Unable to cancel blood request."
                 }
                 else -> {}
             }
+            _cancellingRequestId.value = null
         }
     }
 

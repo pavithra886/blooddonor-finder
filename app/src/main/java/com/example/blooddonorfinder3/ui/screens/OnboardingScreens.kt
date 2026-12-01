@@ -82,18 +82,25 @@ fun GenericOnboardingScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = BloodRedLight,
-                            modifier = Modifier.size(72.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    tint = BloodRedPrimary,
-                                    modifier = Modifier.size(36.dp)
-                                )
+                        if (activeDotIndex == 0) {
+                            com.example.blooddonorfinder3.ui.components.AppLogoImage(
+                                size = 132.dp,
+                                cornerRadius = 26.dp
+                            )
+                        } else {
+                            Surface(
+                                shape = CircleShape,
+                                color = BloodRedLight,
+                                modifier = Modifier.size(72.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        tint = BloodRedPrimary,
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                }
                             }
                         }
                     }

@@ -314,10 +314,19 @@ class BloodRequestRepository(
     suspend fun cancelRequest(requestId: String): Resource<Boolean> = withContext(Dispatchers.IO) {
         try {
             val response = api.cancelRequest(requestId)
-            if (response.isSuccessful) {
+            val body = response.body()
+            if (response.isSuccessful && (body == null || body.success)) {
                 Resource.Success(true)
             } else {
-                Resource.Error("Failed to cancel request (${response.code()})")
+                val errMsg = body?.message ?: run {
+                    val raw = response.errorBody()?.string()
+                    try {
+                        if (!raw.isNullOrBlank()) org.json.JSONObject(raw).optString("message").takeIf { it.isNotBlank() } else null
+                    } catch (_: Exception) {
+                        null
+                    }
+                } ?: "Failed to cancel request (${response.code()})"
+                Resource.Error(errMsg)
             }
         } catch (e: Exception) {
             Resource.Error(e.message ?: "Failed to cancel request")

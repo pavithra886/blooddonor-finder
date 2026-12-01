@@ -105,7 +105,6 @@ class BloodRequestModel {
             INNER JOIN users u ON u.id = r.recipient_id
             LEFT JOIN users d ON d.id = COALESCE(r.selected_donor_id, r.accepted_donor_id)
             WHERE COALESCE(u.is_demo, 0) = 0
-              AND r.status != 'CANCELLED'
         ";
 
         $params = [];
@@ -127,8 +126,11 @@ class BloodRequestModel {
                                   INNER JOIN donors dn ON dn.user_id = m.donor_id
                                   WHERE m.request_id = r.id
                               )
-                              OR (r.selected_donor_id IS NOT NULL AND r.selected_donor_id > 0)
-                              OR (r.accepted_donor_id IS NOT NULL AND r.accepted_donor_id > 0)
+                              OR EXISTS (
+                                  SELECT 1 FROM donors dn
+                                  WHERE dn.user_id = r.selected_donor_id
+                                     OR dn.user_id = r.accepted_donor_id
+                              )
                           )";
                 $params['recipient_id'] = $recipientId;
             }
@@ -204,8 +206,11 @@ class BloodRequestModel {
                           INNER JOIN donors dn ON dn.user_id = m.donor_id
                           WHERE m.request_id = r.id
                       )
-                      OR (r.selected_donor_id IS NOT NULL AND r.selected_donor_id > 0)
-                      OR (r.accepted_donor_id IS NOT NULL AND r.accepted_donor_id > 0)
+                      OR EXISTS (
+                          SELECT 1 FROM donors dn
+                          WHERE dn.user_id = r.selected_donor_id
+                             OR dn.user_id = r.accepted_donor_id
+                      )
                   )
             ";
             $scopeParams = ['uid' => $userId];
@@ -305,23 +310,88 @@ class BloodRequestModel {
         }
     }
 
-    public function cancelRequest(int $requestId, int $userId): bool {
-        $stmt = $this->db->prepare('
-            UPDATE blood_requests 
-            SET status = "CANCELLED", updated_at = NOW() 
-            WHERE id = :id AND recipient_id = :uid
-        ');
-        $stmt->execute(['id' => $requestId, 'uid' => $userId]);
-        if ($stmt->rowCount() === 0) {
-            return false;
+    public function cancelRequest(int $requestId, int $userId): string {
+        $stmtCheck = $this->db->prepare('SELECT id, recipient_id, status, request_code, selected_donor_id, accepted_donor_id FROM blood_requests WHERE id = :id LIMIT 1');
+        $stmtCheck->execute(['id' => $requestId]);
+        $row = $stmtCheck->fetch();
+        if (!$row) {
+            return 'not_found';
+        }
+        if ((int)$row['recipient_id'] !== $userId) {
+            return 'forbidden';
+        }
+        $curStatus = strtoupper((string)$row['status']);
+        if ($curStatus === 'CANCELLED') {
+            return 'already_cancelled';
+        }
+        if ($curStatus === 'FULFILLED') {
+            return 'fulfilled';
         }
 
-        $this->db->prepare('
-            INSERT INTO request_timeline (request_id, stage, title, description, actor_id, created_at)
-            VALUES (:rid, "CANCELLED", "Request Cancelled", "The request was cancelled by the requester.", :actor_id, NOW())
-        ')->execute(['rid' => $requestId, 'actor_id' => $userId]);
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare('
+                UPDATE blood_requests
+                SET status = "CANCELLED", updated_at = NOW()
+                WHERE id = :id AND recipient_id = :uid AND status NOT IN ("CANCELLED", "FULFILLED")
+            ');
+            $stmt->execute(['id' => $requestId, 'uid' => $userId]);
+            if ($stmt->rowCount() === 0) {
+                $this->db->rollBack();
+                return 'error';
+            }
 
-        return true;
+            $this->db->prepare('
+                UPDATE request_donor_matches
+                SET status = "EXPIRED"
+                WHERE request_id = :rid AND status = "PENDING"
+            ')->execute(['rid' => $requestId]);
+
+            try {
+                $this->db->prepare('
+                    UPDATE donor_tracking_sessions
+                    SET status = "STOPPED", stopped_at = NOW(), updated_at = NOW()
+                    WHERE request_id = :rid AND status IN ("REQUESTED", "ACCEPTED", "ACTIVE")
+                ')->execute(['rid' => $requestId]);
+            } catch (\Throwable $ignored) {
+                // Fallback if legacy table has equest_id column
+                try {
+                    $this->db->prepare('
+                        UPDATE donor_tracking_sessions
+                        SET status = "STOPPED", stopped_at = NOW(), updated_at = NOW()
+                        WHERE equest_id = :rid AND status IN ("REQUESTED", "ACCEPTED", "ACTIVE")
+                    ')->execute(['rid' => $requestId]);
+                } catch (\Throwable $ignored2) {
+                }
+            }
+
+            // Notify any accepted/selected donor without deleting their match history
+            $notifyDonorId = (int)($row['accepted_donor_id'] ?: $row['selected_donor_id'] ?: 0);
+            if ($notifyDonorId > 0) {
+                $this->db->prepare('
+                    INSERT INTO notifications (notification_code, user_id, title, message, icon_type, request_id, is_read, created_at)
+                    VALUES (:code, :uid, "Blood Request Cancelled", :msg, "shield", :rid, 0, NOW())
+                ')->execute([
+                    'code' => 'can_' . $requestId . '_' . $notifyDonorId . '_' . time(),
+                    'uid' => $notifyDonorId,
+                    'msg' => "Request #{$row['request_code']} was cancelled by the recipient.",
+                    'rid' => $requestId
+                ]);
+            }
+
+            $this->db->prepare('
+                INSERT INTO request_timeline (request_id, stage, title, description, actor_id, created_at)
+                VALUES (:rid, "CANCELLED", "Request Cancelled", "The request was cancelled by the requester.", :actor_id, NOW())
+            ')->execute(['rid' => $requestId, 'actor_id' => $userId]);
+
+            $this->db->commit();
+            return 'cancelled';
+        } catch (\Throwable $t) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            return 'error';
+        }
     }
 
     public function fulfillRequest(int $requestId, int $userId): bool {

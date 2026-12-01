@@ -79,6 +79,28 @@ fun LoginScreen(
                 onBackClick = onBackClick
             )
 
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                com.example.blooddonorfinder3.ui.components.AppLogoImage(size = 56.dp, cornerRadius = 14.dp)
+                Column {
+                    Text(
+                        text = "Blood Donor Finder",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = NeutralDark
+                    )
+                    Text(
+                        text = "Find. Connect. Save Lives.",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = BloodRedPrimary
+                    )
+                }
+            }
+
             // Tab Switcher: Sign In vs Sign Up
             Surface(
                 shape = RoundedCornerShape(12.dp),

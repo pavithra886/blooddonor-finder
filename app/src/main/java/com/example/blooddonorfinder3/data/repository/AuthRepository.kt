@@ -196,7 +196,9 @@ class AuthRepository(
                     phone = user.phone ?: "",
                     role = user.currentRole,
                     bloodGroup = user.bloodGroup,
-                    area = user.areaName
+                    area = user.areaName,
+                    age = user.age,
+                    gender = user.gender
                 )
                 Resource.Success(user)
             } else {
@@ -218,49 +220,16 @@ class AuthRepository(
                     phone = user.phone ?: "",
                     role = user.currentRole,
                     bloodGroup = user.bloodGroup,
-                    area = user.areaName
+                    area = user.areaName,
+                    age = user.age,
+                    gender = user.gender
                 )
                 Resource.Success(user, response.body()?.message ?: "Profile updated")
             } else {
-                // Local fallback update
-                tokenManager.updateProfile(
-                    name = req.fullName,
-                    phone = req.phone,
-                    role = req.currentRole,
-                    bloodGroup = req.bloodGroup,
-                    area = req.areaName
-                )
-                val fallback = UserProfileDto(
-                    id = 1,
-                    fullName = req.fullName ?: tokenManager.getUserName(),
-                    phone = req.phone ?: tokenManager.getUserPhone(),
-                    bloodGroup = req.bloodGroup ?: tokenManager.getUserBloodGroup(),
-                    age = req.age ?: 25,
-                    gender = req.gender ?: "Other",
-                    areaName = req.areaName ?: tokenManager.getUserArea(),
-                    currentRole = req.currentRole ?: tokenManager.getUserRole()
-                )
-                Resource.Success(fallback, "Profile updated locally")
+                Resource.Error(response.message() ?: "Failed to update profile")
             }
         } catch (e: Exception) {
-            tokenManager.updateProfile(
-                name = req.fullName,
-                phone = req.phone,
-                role = req.currentRole,
-                bloodGroup = req.bloodGroup,
-                area = req.areaName
-            )
-            val fallback = UserProfileDto(
-                id = 1,
-                fullName = req.fullName ?: tokenManager.getUserName(),
-                phone = req.phone ?: tokenManager.getUserPhone(),
-                bloodGroup = req.bloodGroup ?: tokenManager.getUserBloodGroup(),
-                age = req.age ?: 25,
-                gender = req.gender ?: "Other",
-                areaName = req.areaName ?: tokenManager.getUserArea(),
-                currentRole = req.currentRole ?: tokenManager.getUserRole()
-            )
-            Resource.Success(fallback, "Profile updated locally (offline)")
+            Resource.Error(e.localizedMessage ?: "Network error updating profile")
         }
     }
 

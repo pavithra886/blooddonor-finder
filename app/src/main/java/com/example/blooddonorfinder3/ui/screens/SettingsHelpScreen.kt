@@ -45,25 +45,33 @@ fun SettingsHelpScreen(
     userBloodGroup: String,
     userArea: String = "Chennai, Tamil Nadu",
     userRole: String = "Recipient",
-    isDemoMode: Boolean = true,
+    userAge: Int = 0,
+    userGender: String = "",
+    isDemoMode: Boolean = false,
     onToggleDemoMode: (Boolean) -> Unit = {},
     notificationsEnabled: Boolean = true,
     onToggleNotifications: (Boolean) -> Unit = {},
     onLogoutClick: () -> Unit,
     onBackClick: () -> Unit,
     onSwitchRole: ((String) -> Unit)? = null,
-    onSaveProfile: ((name: String, phone: String, bloodGroup: String, area: String) -> Unit)? = null,
+    onSaveProfile: ((name: String, phone: String, bloodGroup: String, area: String, age: Int?, gender: String?) -> Unit)? = null,
     onNavigateBottom: (String) -> Unit
 ) {
     var showEditDialog by remember { mutableStateOf(false) }
 
     if (showEditDialog) {
-        var editName by remember { mutableStateOf(userName) }
-        var editPhone by remember { mutableStateOf(userPhone) }
-        var editBloodGroup by remember { mutableStateOf(userBloodGroup.ifBlank { "O+" }) }
-        var editArea by remember { mutableStateOf(userArea) }
+        var editName by remember(userName, showEditDialog) { mutableStateOf(userName) }
+        var editPhone by remember(userPhone, showEditDialog) { mutableStateOf(userPhone) }
+        var editBloodGroup by remember(userBloodGroup, showEditDialog) { mutableStateOf(userBloodGroup.ifBlank { "O+" }) }
+        var editArea by remember(userArea, showEditDialog) { mutableStateOf(userArea) }
+        var editAge by remember(userAge, showEditDialog) { mutableStateOf(if (userAge > 0) userAge.toString() else "") }
+        var editGender by remember(userGender, showEditDialog) { mutableStateOf(userGender.ifBlank { "Other" }) }
+        var ageError by remember(showEditDialog) { mutableStateOf<String?>(null) }
+        var phoneError by remember(showEditDialog) { mutableStateOf<String?>(null) }
         var isGroupDropdownExpanded by remember { mutableStateOf(false) }
+        var isGenderDropdownExpanded by remember { mutableStateOf(false) }
         val bloodGroups = listOf("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-")
+        val genders = listOf("Male", "Female", "Other")
 
         AlertDialog(
             onDismissRequest = { showEditDialog = false },
@@ -94,10 +102,15 @@ fun SettingsHelpScreen(
 
                     OutlinedTextField(
                         value = editPhone,
-                        onValueChange = { editPhone = it },
+                        onValueChange = {
+                            editPhone = it
+                            phoneError = null
+                        },
                         label = { Text("Mobile Phone Number") },
                         placeholder = { Text("+91 98401 23456") },
                         leadingIcon = { Icon(Icons.Outlined.Phone, contentDescription = null, tint = BloodRedPrimary) },
+                        isError = phoneError != null,
+                        supportingText = phoneError?.let { err -> { Text(err, color = BloodRedPrimary) } },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -144,16 +157,83 @@ fun SettingsHelpScreen(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = editAge,
+                            onValueChange = {
+                                editAge = it.filter { ch -> ch.isDigit() }.take(3)
+                                ageError = null
+                            },
+                            label = { Text("Age") },
+                            isError = ageError != null,
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        ExposedDropdownMenuBox(
+                            expanded = isGenderDropdownExpanded,
+                            onExpandedChange = { isGenderDropdownExpanded = !isGenderDropdownExpanded },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            OutlinedTextField(
+                                value = editGender,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Gender") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isGenderDropdownExpanded) },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .menuAnchor()
+                            )
+                            ExposedDropdownMenu(
+                                expanded = isGenderDropdownExpanded,
+                                onDismissRequest = { isGenderDropdownExpanded = false }
+                            ) {
+                                genders.forEach { g ->
+                                    DropdownMenuItem(
+                                        text = { Text(g) },
+                                        onClick = {
+                                            editGender = g
+                                            isGenderDropdownExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (ageError != null) {
+                        Text(text = ageError!!, color = BloodRedPrimary, fontSize = 11.sp)
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
+                        val digits = editPhone.filter { it.isDigit() }
+                        if (editPhone.isNotBlank() && digits.length < 10) {
+                            phoneError = "Enter a valid mobile number (at least 10 digits)."
+                            return@Button
+                        }
+                        val parsedAge = editAge.trim().toIntOrNull()
+                        val minAge = if (userRole.equals("Donor", ignoreCase = true)) 18 else 1
+                        val maxAge = if (userRole.equals("Donor", ignoreCase = true)) 65 else 120
+                        if (editAge.isNotBlank() && (parsedAge == null || parsedAge < minAge || parsedAge > maxAge)) {
+                            ageError = "Age must be between $minAge and $maxAge."
+                            return@Button
+                        }
                         onSaveProfile?.invoke(
                             editName.trim(),
                             editPhone.trim(),
                             editBloodGroup.trim(),
-                            editArea.trim()
+                            editArea.trim(),
+                            parsedAge,
+                            editGender
                         )
                         showEditDialog = false
                     },
@@ -262,6 +342,12 @@ fun SettingsHelpScreen(
                         Text(
                             text = userArea.ifBlank { "Chennai, Tamil Nadu" },
                             fontSize = 12.sp,
+                            color = NeutralMedium
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "${if (userAge > 0) "Age: $userAge yrs" else "Age: Not provided"} • ${userGender.ifBlank { "Not provided" }}",
+                            fontSize = 11.sp,
                             color = NeutralMedium
                         )
                     }
@@ -567,19 +653,26 @@ fun SettingsHelpScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "Local Blood Donor Finder",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = BloodRedPrimary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Version 1.0.0 (Chennai Live Edition)",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = NeutralDark
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AppLogoImage(size = 48.dp, cornerRadius = 12.dp)
+                        Column {
+                            Text(
+                                text = "Blood Donor Finder",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = BloodRedPrimary
+                            )
+                            Text(
+                                text = "Version 1.0.0 · Find. Connect. Save Lives.",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = NeutralDark
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Real-time emergency blood donor matching network connecting patients with compatible donors within 10 km using OpenStreetMap & Haversine geofencing.",

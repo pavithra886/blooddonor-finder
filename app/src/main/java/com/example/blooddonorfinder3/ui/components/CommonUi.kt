@@ -1,6 +1,7 @@
 package com.example.blooddonorfinder3.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,28 +24,49 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.blooddonorfinder3.R
 import com.example.blooddonorfinder3.model.Donor
 import com.example.blooddonorfinder3.ui.theme.*
+
+@Composable
+fun AppLogoImage(
+    size: Dp,
+    cornerRadius: Dp = 14.dp,
+    modifier: Modifier = Modifier
+) {
+    Image(
+        painter = painterResource(id = R.drawable.app_logo),
+        contentDescription = "Blood Donor Finder Logo",
+        contentScale = ContentScale.Fit,
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(cornerRadius))
+    )
+}
 
 @Composable
 fun AppScreenHeader(
     screenNumberPrefix: String = "",
     title: String,
+    showLogo: Boolean = false,
     onBackClick: (() -> Unit)? = null,
     trailingContent: @Composable (() -> Unit)? = null,
+    horizontalPadding: Dp = 16.dp,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = horizontalPadding, vertical = 8.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -59,15 +81,21 @@ fun AppScreenHeader(
                     )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
+            } else if (showLogo) {
+                AppLogoImage(size = 28.dp, cornerRadius = 7.dp)
+                Spacer(modifier = Modifier.width(8.dp))
             }
 
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
                 if (title.isNotEmpty()) {
                     Text(
                         text = title,
-                        fontSize = 22.sp,
+                        fontSize = if (trailingContent != null) 18.sp else 22.sp,
                         fontWeight = FontWeight.Bold,
-                        color = NeutralDark
+                        color = NeutralDark,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -461,10 +489,9 @@ fun DonorCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = "${donor.matchType} · ${if (donor.isAvailable) "Available" else "Unavailable"}",
@@ -473,7 +500,7 @@ fun DonorCard(
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "${donor.score}/100",
+                    text = "Match Score: ${donor.score}/100",
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                     color = BloodRedPrimary
@@ -484,10 +511,9 @@ fun DonorCard(
             HorizontalDivider(color = BorderLight, thickness = 0.5.dp)
             Spacer(modifier = Modifier.height(8.dp))
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = "Last donation · ${donor.lastDonation}",
@@ -505,10 +531,9 @@ fun DonorCard(
             Spacer(modifier = Modifier.height(10.dp))
 
             val contactAllowed = donor.canContact && donor.phone.isNotBlank()
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (contactAllowed) {
                     OutlinedButton(
@@ -516,10 +541,10 @@ fun DonorCard(
                             com.example.blooddonorfinder3.utils.DonorContactUtils.openDialer(context, donor.phone)
                         },
                         shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier.weight(1f)
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Call", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = BloodRedPrimary)
+                        Text("Call", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = BloodRedPrimary, maxLines = 1, softWrap = false)
                     }
 
                     OutlinedButton(
@@ -527,17 +552,16 @@ fun DonorCard(
                             com.example.blooddonorfinder3.utils.DonorContactUtils.openWhatsApp(context, donor.phone)
                         },
                         shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier.weight(1f)
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("WhatsApp", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = GreenSuccess)
+                        Text("WhatsApp", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = GreenSuccess, maxLines = 1, softWrap = false)
                     }
                 } else {
                     Text(
                         text = "Contact hidden by donor",
                         fontSize = 12.sp,
-                        color = NeutralMedium,
-                        modifier = Modifier.weight(2f)
+                        color = NeutralMedium
                     )
                 }
 
@@ -546,10 +570,10 @@ fun DonorCard(
                         onClick = onViewMap,
                         colors = ButtonDefaults.buttonColors(containerColor = BloodRedPrimary),
                         shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier.weight(1f)
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Map", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("Map", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
                     }
                 }
             }

@@ -36,9 +36,19 @@ fun ActiveRequestsScreen(
     val stats by viewModel.requestStats.collectAsState()
     val allRequests by viewModel.userRequests.collectAsState()
     val isLoading by viewModel.isUserRequestsLoading.collectAsState()
+    val cancellingRequestId by viewModel.cancellingRequestId.collectAsState()
+    val statusMessage by viewModel.statusMessage.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    var requestToCancel by remember { mutableStateOf<BloodRequest?>(null) }
 
-    // 0: Pending, 1: Accepted, 2: Fulfilled
+    // 0: Pending, 1: Accepted, 2: Fulfilled, 3: Cancelled
     var selectedFilterIndex by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(statusMessage) {
+        if (!statusMessage.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(statusMessage!!)
+        }
+    }
 
     // Always fetch latest real database statistics & requests when screen is opened
     LaunchedEffect(Unit) {
@@ -51,11 +61,40 @@ fun ActiveRequestsScreen(
             0 -> allRequests.filter { it.status == RequestStatus.PENDING }
             1 -> allRequests.filter { it.status == RequestStatus.ACCEPTED }
             2 -> allRequests.filter { it.status == RequestStatus.FULFILLED }
+            3 -> allRequests.filter { it.status == RequestStatus.CANCELLED }
             else -> allRequests
         }
     }
 
+    if (requestToCancel != null) {
+        AlertDialog(
+            onDismissRequest = { requestToCancel = null },
+            title = { Text("Cancel Blood Request", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+            text = { Text("Are you sure you want to cancel this blood request?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val target = requestToCancel
+                        requestToCancel = null
+                        if (target != null) {
+                            viewModel.cancelRequest(target.id)
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = BloodRedPrimary)
+                ) {
+                    Text("Confirm Cancel", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { requestToCancel = null }) {
+                    Text("Keep Request", color = NeutralDark)
+                }
+            }
+        )
+    }
+
     Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
             AppBottomNavigationBar(
                 currentRoute = "active_requests",
@@ -87,10 +126,12 @@ fun ActiveRequestsScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             // Dynamic Real Database Filter Tabs
+            val cancelledCount = allRequests.count { it.status == RequestStatus.CANCELLED }
             val tabs = listOf(
-                "Pending  •  ${stats.pending}",
-                "Accepted  •  ${stats.accepted}",
-                "Fulfilled  •  ${stats.fulfilled}"
+                "Pending (${stats.pending})",
+                "Accepted (${stats.accepted})",
+                "Fulfilled (${stats.fulfilled})",
+                "Cancelled ($cancelledCount)"
             )
 
             Surface(
@@ -179,8 +220,9 @@ fun ActiveRequestsScreen(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         Text(
-                            text = "No donor activity yet. Request statistics will appear when registered donors start responding to your blood requests.",
-                            fontSize = 13.sp,
+                            text = "No blood requests found.",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
                             color = NeutralMedium,
                             textAlign = TextAlign.Center,
                             lineHeight = 20.sp
@@ -199,9 +241,10 @@ fun ActiveRequestsScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         val emptyMsg = when (selectedFilterIndex) {
-                            0 -> "No pending blood requests."
-                            1 -> "No accepted blood requests. When a registered donor accepts your request, it will appear here."
-                            else -> "No fulfilled requests yet. Completed blood donations will be archived here."
+                            0 -> "No blood requests found."
+                            1 -> "No accepted blood requests found."
+                            2 -> "No fulfilled blood requests found."
+                            else -> "No cancelled blood requests found."
                         }
 
                         Text(
@@ -226,9 +269,10 @@ fun ActiveRequestsScreen(
                     filteredRequests.forEach { req ->
                         RequestItemCard(
                             request = req,
+                            isCancelling = (cancellingRequestId == req.id),
                             onDetailsClick = onRequestDetailsClick,
                             onCancelClick = {
-                                viewModel.cancelRequest(req.id)
+                                requestToCancel = req
                             },
                             onFulfillClick = {
                                 viewModel.fulfillRequest(req.id)
@@ -264,6 +308,7 @@ fun ActiveRequestsScreen(
 @Composable
 private fun RequestItemCard(
     request: BloodRequest,
+    isCancelling: Boolean = false,
     onDetailsClick: () -> Unit,
     onCancelClick: () -> Unit,
     onFulfillClick: () -> Unit
@@ -374,26 +419,55 @@ private fun RequestItemCard(
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = onCancelClick,
+                    enabled = !isCancelling,
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = NeutralMedium),
-                    border = BorderStroke(1.dp, BorderLight),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = BloodRedPrimary),
+                    border = BorderStroke(1.dp, if (isCancelling) BorderLight else BloodRedPrimary),
                     modifier = Modifier.fillMaxWidth().height(38.dp)
                 ) {
-                    Icon(imageVector = Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Cancel Request", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    if (isCancelling) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = BloodRedPrimary)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Cancelling...", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    } else {
+                        Icon(imageVector = Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Cancel Request", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
                 }
             } else if (request.status == RequestStatus.ACCEPTED) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Button(
-                    onClick = onFulfillClick,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = GreenSuccess),
-                    modifier = Modifier.fillMaxWidth().height(38.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(imageVector = Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Mark as Fulfilled", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    OutlinedButton(
+                        onClick = onCancelClick,
+                        enabled = !isCancelling,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = BloodRedPrimary),
+                        border = BorderStroke(1.dp, if (isCancelling) BorderLight else BloodRedPrimary),
+                        modifier = Modifier.weight(1f).height(38.dp)
+                    ) {
+                        if (isCancelling) {
+                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = BloodRedPrimary)
+                        } else {
+                            Icon(imageVector = Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Cancel", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                    Button(
+                        onClick = onFulfillClick,
+                        enabled = !isCancelling,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = GreenSuccess),
+                        modifier = Modifier.weight(1.3f).height(38.dp)
+                    ) {
+                        Icon(imageVector = Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Mark Fulfilled", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
                 }
             }
         }

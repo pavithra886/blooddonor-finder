@@ -39,6 +39,7 @@ class User {
         $stmt = $this->db->prepare('
             SELECT * FROM users 
             WHERE phone = :phone OR phone LIKE :likePhone 
+            ORDER BY id DESC
             LIMIT 1
         ');
         $stmt->execute([

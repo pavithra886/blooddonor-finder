@@ -54,6 +54,7 @@ class HomeController {
             WHERE d.availability_status = 'available'
               AND u.`current_role` = 'Donor'
               AND COALESCE(u.is_demo, 0) = 0
+              AND COALESCE(u.email, '') NOT LIKE '%@example.com'
               AND u.is_available = 1
               AND d.user_id != :uid
             ORDER BY (distanceKm IS NULL) ASC, distanceKm ASC

@@ -16,6 +16,8 @@ class TokenManager(context: Context) {
         private const val KEY_USER_ROLE = "logged_user_role"
         private const val KEY_USER_BLOOD_GROUP = "logged_user_blood_group"
         private const val KEY_USER_AREA = "logged_user_area"
+        private const val KEY_USER_AGE = "logged_user_age"
+        private const val KEY_USER_GENDER = "logged_user_gender"
         private const val KEY_DEMO_MODE = "setting_demo_mode"
         private const val KEY_NOTIF_ENABLED = "setting_notifications_enabled"
         private const val KEY_SERVER_IP = "setting_backend_server_ip"
@@ -61,6 +63,10 @@ class TokenManager(context: Context) {
 
     fun getUserArea(): String = prefs.getString(KEY_USER_AREA, "Chennai, Tamil Nadu") ?: "Chennai, Tamil Nadu"
 
+    fun getUserAge(): Int = prefs.getInt(KEY_USER_AGE, 0)
+
+    fun getUserGender(): String = prefs.getString(KEY_USER_GENDER, "") ?: ""
+
     fun setUserRole(role: String) {
         updateProfile(role = role)
     }
@@ -70,7 +76,9 @@ class TokenManager(context: Context) {
         phone: String? = null,
         role: String? = null,
         bloodGroup: String? = null,
-        area: String? = null
+        area: String? = null,
+        age: Int? = null,
+        gender: String? = null
     ) {
         val editor = prefs.edit()
         name?.let { editor.putString(KEY_USER_NAME, it) }
@@ -78,10 +86,12 @@ class TokenManager(context: Context) {
         role?.let { editor.putString(KEY_USER_ROLE, it) }
         bloodGroup?.let { editor.putString(KEY_USER_BLOOD_GROUP, it) }
         area?.let { editor.putString(KEY_USER_AREA, it) }
+        age?.takeIf { it > 0 }?.let { editor.putInt(KEY_USER_AGE, it) }
+        gender?.takeIf { it.isNotBlank() }?.let { editor.putString(KEY_USER_GENDER, it) }
         editor.apply()
     }
 
-    fun isDemoMode(): Boolean = prefs.getBoolean(KEY_DEMO_MODE, true)
+    fun isDemoMode(): Boolean = prefs.getBoolean(KEY_DEMO_MODE, false)
 
     fun setDemoMode(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_DEMO_MODE, enabled).apply()

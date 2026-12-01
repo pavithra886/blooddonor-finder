@@ -410,54 +410,64 @@ fun DonorMapViewScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedButton(
-                            onClick = {
-                                com.example.blooddonorfinder3.utils.DonorContactUtils.openDialer(context, displayDonor.phone)
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                            modifier = Modifier.weight(1f).height(36.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Outlined.Call, contentDescription = "Call", modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Call", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            OutlinedButton(
+                                onClick = {
+                                    com.example.blooddonorfinder3.utils.DonorContactUtils.openDialer(context, displayDonor.phone)
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.weight(1f).height(38.dp)
+                            ) {
+                                Icon(Icons.Outlined.Call, contentDescription = "Call", modifier = Modifier.size(15.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Call", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    com.example.blooddonorfinder3.utils.DonorContactUtils.openWhatsApp(context, displayDonor.phone)
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.weight(1f).height(38.dp)
+                            ) {
+                                Text("WhatsApp", fontSize = 12.sp, color = GreenSuccess, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            }
                         }
 
-                        OutlinedButton(
-                            onClick = {
-                                com.example.blooddonorfinder3.utils.DonorContactUtils.openWhatsApp(context, displayDonor.phone)
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                            modifier = Modifier.weight(1f).height(36.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("WhatsApp", fontSize = 11.sp, color = GreenSuccess, fontWeight = FontWeight.Bold)
-                        }
+                            OutlinedButton(
+                                onClick = {
+                                    matchingDomainDonor?.let { viewModel?.selectDonorForProfile(it) }
+                                    onViewProfileClick()
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.weight(1f).height(38.dp)
+                            ) {
+                                Text("View Details", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            }
 
-                        OutlinedButton(
-                            onClick = {
-                                matchingDomainDonor?.let { viewModel?.selectDonorForProfile(it) }
-                                onViewProfileClick()
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                            modifier = Modifier.weight(1f).height(36.dp)
-                        ) {
-                            Text("Details", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-
-                        Button(
-                            onClick = { showAllDonorsSheet = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = BloodRedPrimary),
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                            modifier = Modifier.weight(1f).height(36.dp)
-                        ) {
-                            Text("All ($genuineDonorCount)", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                            Button(
+                                onClick = { showAllDonorsSheet = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = BloodRedPrimary),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.weight(1f).height(38.dp)
+                            ) {
+                                Text("All ($genuineDonorCount)", fontSize = 12.sp, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            }
                         }
                     }
 

@@ -221,6 +221,12 @@ class DonorController {
      * GET /donors/nearby (Screen 25: Map pins)
      */
     public function getNearbyPins(): void {
+        $auth = AuthMiddleware::authenticate();
+        $currentUserId = (int)($auth['id'] ?? 0);
+        if ($currentUserId <= 0) {
+            Response::unauthorized('Authenticated user required.');
+        }
+
         $lat = floatval($_GET['lat'] ?? 13.0827);
         $lng = floatval($_GET['lng'] ?? 80.2707);
         $radius = floatval($_GET['radius'] ?? 10.0);
@@ -237,7 +243,9 @@ class DonorController {
             WHERE d.availability_status = 'available'
               AND u.`current_role` = 'Donor'
               AND COALESCE(u.is_demo, 0) = 0
+              AND COALESCE(u.email, '') NOT LIKE '%@example.com'
               AND u.is_available = 1
+              AND d.user_id != :cur_uid
               AND {$effLat} BETWEEN :min_lat AND :max_lat
               AND {$effLng} BETWEEN :min_lng AND :max_lng
             HAVING distance_km <= :radius
@@ -245,6 +253,7 @@ class DonorController {
         ");
 
         $stmt->execute([
+            'cur_uid' => $currentUserId,
             'min_lat' => $box['min_lat'],
             'max_lat' => $box['max_lat'],
             'min_lng' => $box['min_lng'],

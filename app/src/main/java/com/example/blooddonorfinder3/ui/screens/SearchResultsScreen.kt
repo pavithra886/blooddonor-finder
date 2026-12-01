@@ -109,22 +109,23 @@ fun SearchResultsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Segmented Tab Toggle (0: Best match, 1: Nearest)
+            // Segmented Tab Toggle (0: Best match, 1: Nearest) - Vertical stack
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = SurfaceVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Row(modifier = Modifier.padding(4.dp)) {
+                Column(
+                    modifier = Modifier.padding(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Surface(
                         onClick = { if (!isLoading && selectedTab != 0) onSortChange("best") },
                         shape = RoundedCornerShape(10.dp),
                         color = if (selectedTab == 0) Color.White else Color.Transparent,
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
+                            .fillMaxWidth()
+                            .height(42.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(
@@ -140,8 +141,8 @@ fun SearchResultsScreen(
                         shape = RoundedCornerShape(10.dp),
                         color = if (selectedTab == 1) Color.White else Color.Transparent,
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
+                            .fillMaxWidth()
+                            .height(42.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(

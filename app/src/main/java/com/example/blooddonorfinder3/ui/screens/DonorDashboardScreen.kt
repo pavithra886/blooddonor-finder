@@ -305,6 +305,8 @@ fun DonorDashboardScreen(
             // Header
             AppScreenHeader(
                 title = "Donor Dashboard",
+                showLogo = true,
+                horizontalPadding = 0.dp,
                 trailingContent = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
@@ -323,11 +325,13 @@ fun DonorDashboardScreen(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                             )
                         }
-                        IconButton(onClick = onSettingsClick) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        IconButton(onClick = onSettingsClick, modifier = Modifier.size(36.dp)) {
                             Icon(
                                 imageVector = Icons.Outlined.Settings,
                                 contentDescription = "Settings",
-                                tint = BloodRedPrimary
+                                tint = BloodRedPrimary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }

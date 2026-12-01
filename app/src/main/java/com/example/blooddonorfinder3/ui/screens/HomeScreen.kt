@@ -93,14 +93,20 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = greetingText,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = NeutralDark,
-                    modifier = Modifier.weight(1f, fill = false),
-                    maxLines = 1
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f, fill = false)
+                ) {
+                    AppLogoImage(size = 32.dp, cornerRadius = 8.dp)
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = greetingText,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = NeutralDark,
+                        maxLines = 1
+                    )
+                }
 
                 // Top Right Corner: Notification & Settings Symbols
                 Row(verticalAlignment = Alignment.CenterVertically) {

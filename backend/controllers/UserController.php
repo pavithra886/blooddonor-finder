@@ -45,10 +45,24 @@ class UserController {
         $auth = AuthMiddleware::authenticate();
         $body = Validator::getJsonBody();
 
+        // Never overwrite existing non-empty profile fields with empty strings or whitespace
+        foreach (['full_name', 'blood_group', 'area_name', 'gender', 'current_role'] as $nonEmptyField) {
+            if (array_key_exists($nonEmptyField, $body) && trim((string)$body[$nonEmptyField]) === '') {
+                unset($body[$nonEmptyField]);
+            }
+        }
+        if (array_key_exists('phone', $body) && $body['phone'] !== null && trim((string)$body['phone']) === '') {
+            unset($body['phone']);
+        }
+
         $v = Validator::make($body);
         if (!empty($body['blood_group'])) {
-            $v->bloodGroup('blood_group');
             $body['blood_group'] = strtoupper(trim((string)$body['blood_group']));
+            $v->bloodGroup('blood_group');
+        }
+        if (!empty($body['phone'])) {
+            $body['phone'] = trim((string)$body['phone']);
+            $v->phone('phone');
         }
         if (array_key_exists('age', $body) && $body['age'] !== null && $body['age'] !== '') {
             $targetRole = $body['current_role'] ?? $auth['current_role'] ?? 'Recipient';
@@ -57,6 +71,7 @@ class UserController {
             $v->integer('age', $minAge, $maxAge, "Age must be between {$minAge} and {$maxAge}.");
         }
         if (!empty($body['gender'])) {
+            $body['gender'] = ucfirst(strtolower(trim((string)$body['gender'])));
             $v->in('gender', ['Male', 'Female', 'Other']);
         }
         if ($v->fails()) {

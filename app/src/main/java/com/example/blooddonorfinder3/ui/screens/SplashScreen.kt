@@ -4,9 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -17,6 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.blooddonorfinder3.ui.components.AppLogoImage
 import com.example.blooddonorfinder3.ui.theme.*
 
 @Composable
@@ -27,7 +25,7 @@ fun SplashScreen(
         modifier = Modifier
             .fillMaxSize()
             .clickable { onNavigateNext() },
-        color = SurfaceBackground
+        color = Color(0xFFFFF8F9)
     ) {
         Column(
             modifier = Modifier
@@ -44,48 +42,34 @@ fun SplashScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                // Drop Icon in Red Rounded Squircle
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = BloodRedPrimary,
-                    modifier = Modifier.size(100.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Filled.WaterDrop,
-                            contentDescription = "Logo",
-                            tint = Color.White,
-                            modifier = Modifier.size(56.dp)
-                        )
-                    }
-                }
+                AppLogoImage(size = 132.dp, cornerRadius = 28.dp)
 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(28.dp))
 
                 Text(
-                    text = "Local Blood\nDonor Finder",
-                    fontSize = 32.sp,
+                    text = "Blood Donor Finder",
+                    fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
                     color = NeutralDark,
                     textAlign = TextAlign.Center,
-                    lineHeight = 38.sp
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    text = "Find blood. Save lives.",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = BloodRedPrimary,
-                    textAlign = TextAlign.Center
+                    lineHeight = 36.sp
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
+                    text = "Find. Connect. Save Lives.",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = BloodRedPrimary,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text(
                     text = "A little closer. A life-changing difference.",
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     color = NeutralMedium,
                     textAlign = TextAlign.Center
                 )
