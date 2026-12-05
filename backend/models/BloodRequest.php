@@ -266,12 +266,12 @@ class BloodRequestModel {
             FROM blood_requests r
             INNER JOIN users u ON u.id = r.recipient_id
             LEFT JOIN users d ON d.id = COALESCE(r.selected_donor_id, r.accepted_donor_id)
-            WHERE (r.recipient_id = :uid OR r.accepted_donor_id = :uid OR r.selected_donor_id = :uid)
+            WHERE (r.recipient_id = :uid1 OR r.accepted_donor_id = :uid2 OR r.selected_donor_id = :uid3)
               AND r.status IN ('PENDING', 'MATCHED', 'DONOR_SELECTED', 'TRAVELLING', 'REACHED_HOSPITAL', 'SCREENING', 'ACCEPTED')
             ORDER BY r.created_at DESC
             LIMIT 1
         ");
-        $stmt->execute(['uid' => $userId]);
+        $stmt->execute(['uid1' => $userId, 'uid2' => $userId, 'uid3' => $userId]);
         $row = $stmt->fetch();
         return $row ? $this->formatRow($row) : null;
     }

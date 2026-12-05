@@ -1,6 +1,7 @@
 package com.example.blooddonorfinder3.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,11 +13,13 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.blooddonorfinder3.model.BloodRequest
@@ -42,7 +45,7 @@ fun ActiveRequestsScreen(
     var requestToCancel by remember { mutableStateOf<BloodRequest?>(null) }
 
     // 0: Pending, 1: Accepted, 2: Fulfilled, 3: Cancelled
-    var selectedFilterIndex by remember { mutableIntStateOf(0) }
+    var selectedFilterIndex by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(statusMessage) {
         if (!statusMessage.isNullOrBlank()) {
@@ -107,25 +110,61 @@ fun ActiveRequestsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            AppScreenHeader(
-                title = "Active requests",
-                trailingContent = {
-                    IconButton(onClick = onCreateRequestClick) {
+            // Responsive Active Requests Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Active Requests",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = NeutralDark,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Surface(
+                    onClick = onCreateRequestClick,
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFFFEBEE),
+                    border = BorderStroke(1.dp, BloodRedPrimary.copy(alpha = 0.25f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 40.dp)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.Add,
-                            contentDescription = "Create Request",
-                            tint = BloodRedPrimary
+                            contentDescription = null,
+                            tint = BloodRedPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Create",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = BloodRedPrimary,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
-            )
+            }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Dynamic Real Database Filter Tabs
+            // Dynamic Real Database Filter Tabs (Single row on wide screens, scrollable on compact screens)
             val cancelledCount = allRequests.count { it.status == RequestStatus.CANCELLED }
             val tabs = listOf(
                 "Pending (${stats.pending})",
@@ -134,31 +173,77 @@ fun ActiveRequestsScreen(
                 "Cancelled ($cancelledCount)"
             )
 
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = SurfaceVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-            ) {
-                Row(modifier = Modifier.padding(4.dp)) {
-                    tabs.forEachIndexed { index, label ->
-                        val isSelected = selectedFilterIndex == index
-                        Surface(
-                            onClick = { selectedFilterIndex = index },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) Color.White else Color.Transparent,
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val useEqualRow = maxWidth >= 420.dp
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = SurfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (useEqualRow) {
+                        Row(
                             modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = label,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) BloodRedPrimary else NeutralMedium
-                                )
+                            tabs.forEachIndexed { index, label ->
+                                val isSelected = selectedFilterIndex == index
+                                Surface(
+                                    onClick = { selectedFilterIndex = index },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isSelected) Color.White else Color.Transparent,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(42.dp)
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isSelected) BloodRedPrimary else NeutralMedium,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            tabs.forEachIndexed { index, label ->
+                                val isSelected = selectedFilterIndex == index
+                                Surface(
+                                    onClick = { selectedFilterIndex = index },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isSelected) Color.White else Color.Transparent,
+                                    modifier = Modifier.height(42.dp)
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 14.dp)
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isSelected) BloodRedPrimary else NeutralMedium,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -167,23 +252,46 @@ fun ActiveRequestsScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Clean Database Status Summary Pill
+            // Responsive Database Status Summary Card
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = SurfaceCard,
                 border = BorderStroke(1.dp, BorderLight),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp, horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
                 ) {
                     Text(
-                        text = "Pending: ${stats.pending}  |  Accepted: ${stats.accepted}  |  Fulfilled: ${stats.fulfilled}",
-                        fontSize = 13.sp,
+                        text = "Pending: ${stats.pending}",
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = NeutralDark
+                        color = NeutralDark,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Text(text = "|", fontSize = 12.sp, color = NeutralMedium)
+                    Text(
+                        text = "Accepted: ${stats.accepted}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = NeutralDark,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Text(text = "|", fontSize = 12.sp, color = NeutralMedium)
+                    Text(
+                        text = "Fulfilled: ${stats.fulfilled}",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = NeutralDark,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }

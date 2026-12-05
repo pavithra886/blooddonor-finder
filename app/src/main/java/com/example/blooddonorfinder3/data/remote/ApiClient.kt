@@ -15,10 +15,11 @@ object ApiClient {
      * e.g., "172.23.176.207" -> "http://172.23.176.207/blooddonorfinder3/backend/public/"
      */
     fun buildBaseUrl(serverIp: String): String {
-        val clean = serverIp.trim()
-            .removePrefix("http://")
-            .removePrefix("https://")
-            .trimEnd('/')
+        val trimmed = serverIp.trim().trimEnd('/')
+        if (trimmed.startsWith("https://")) {
+            return "$trimmed/blooddonorfinder3/backend/public/"
+        }
+        val clean = trimmed.removePrefix("http://")
         return "http://$clean/blooddonorfinder3/backend/public/"
     }
 

@@ -57,11 +57,15 @@ class Database {
             try {
                 self::$instance = new PDO($dsn, $username, $password, $options);
             } catch (PDOException $e) {
+                error_log('[BloodDonorFinder DB Error] ' . $e->getMessage());
+                $isProd = strtolower((string)(getenv('APP_ENV') ?: 'development')) === 'production';
                 http_response_code(500);
                 header('Content-Type: application/json; charset=utf-8');
                 echo json_encode([
                     'success' => false,
-                    'message' => 'Database connection failed: ' . $e->getMessage(),
+                    'message' => $isProd
+                        ? 'Database service unavailable. Please try again later.'
+                        : 'Database connection failed: ' . $e->getMessage(),
                     'data' => null
                 ], JSON_UNESCAPED_UNICODE);
                 exit();

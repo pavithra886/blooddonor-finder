@@ -6,7 +6,15 @@
 
 date_default_timezone_set('Asia/Kolkata');
 
-header('Access-Control-Allow-Origin: *');
+require_once __DIR__ . '/../config/database.php';
+
+$isProduction = strtolower((string)(getenv('APP_ENV') ?: 'development')) === 'production';
+ini_set('display_errors', $isProduction ? '0' : '1');
+ini_set('log_errors', '1');
+
+$allowedOrigin = getenv('CORS_ALLOWED_ORIGIN') ?: '*';
+header('X-Content-Type-Options: nosniff');
+header("Access-Control-Allow-Origin: {$allowedOrigin}");
 header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, Accept');
 
@@ -15,7 +23,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit();
 }
 
-require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../core/Router.php';
 
 // Controllers
@@ -32,6 +39,7 @@ require_once __DIR__ . '/../controllers/CompatibilityController.php';
 require_once __DIR__ . '/../controllers/GeofenceController.php';
 require_once __DIR__ . '/../controllers/EmergencyController.php';
 require_once __DIR__ . '/../controllers/LocationController.php';
+require_once __DIR__ . '/../controllers/TrackingController.php';
 require_once __DIR__ . '/../controllers/AiController.php';
 
 $router = new Router();

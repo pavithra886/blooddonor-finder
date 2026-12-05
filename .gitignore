@@ -22,6 +22,15 @@ ai_service/__pycache__/
 .env
 backend/.env
 ai_service/.env
+web-app/.env
+web-app/.env.local
+web-app/.env.*.local
+*.jks
+*.keystore
+
+# Web App build & deps
+web-app/node_modules/
+web-app/dist/
 
 # Agent artifacts & temporary captures
 .artifacts/

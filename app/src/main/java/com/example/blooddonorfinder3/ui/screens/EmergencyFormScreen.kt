@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -99,7 +100,7 @@ fun EmergencyFormScreen(
     }
 
     // 1. Request Type: Emergency vs Normal Request
-    var isEmergency by remember { mutableStateOf(initialIsEmergency) }
+    var isEmergency by rememberSaveable(initialIsEmergency) { mutableStateOf(initialIsEmergency) }
 
     // 2. Blood Group & Units
     var selectedGroup by remember { mutableStateOf("O+") }
@@ -269,22 +270,33 @@ fun EmergencyFormScreen(
                 color = SurfaceVariant,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(modifier = Modifier.padding(4.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Surface(
                         onClick = { isEmergency = true },
                         shape = RoundedCornerShape(10.dp),
                         color = if (isEmergency) BloodRedPrimary else Color.Transparent,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .defaultMinSize(minHeight = 48.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(vertical = 10.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Warning,
                                 contentDescription = null,
-                                tint = if (isEmergency) Color.White else NeutralMedium,
+                                tint = if (isEmergency) Color.White else NeutralDark,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -292,7 +304,10 @@ fun EmergencyFormScreen(
                                 text = "Emergency Broadcast",
                                 color = if (isEmergency) Color.White else NeutralDark,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -301,17 +316,22 @@ fun EmergencyFormScreen(
                         onClick = { isEmergency = false },
                         shape = RoundedCornerShape(10.dp),
                         color = if (!isEmergency) Color(0xFF2563EB) else Color.Transparent,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .defaultMinSize(minHeight = 48.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(vertical = 10.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Schedule,
                                 contentDescription = null,
-                                tint = if (!isEmergency) Color.White else NeutralMedium,
+                                tint = if (!isEmergency) Color.White else NeutralDark,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -319,7 +339,10 @@ fun EmergencyFormScreen(
                                 text = "Standard Request",
                                 color = if (!isEmergency) Color.White else NeutralDark,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }

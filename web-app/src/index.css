@@ -1,0 +1,15 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@theme {
+  --color-blood-red: #D32F2F;
+  --color-blood-red-dark: #B71C1C;
+  --color-blood-red-light: #FFEBEE;
+  --color-search-blue: #2563EB;
+  --color-search-blue-light: #EFF6FF;
+  --color-surface-pink: #FFF8F9;
+  --color-surface-card: #FFFFFF;
+  --color-neutral-dark: #1E293B;
+  --color-neutral-medium: #64748B;
+  --color-border-light: #E2E8F0;
+}

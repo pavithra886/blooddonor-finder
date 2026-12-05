@@ -6,11 +6,16 @@
 
 class Response {
     public static function json(bool $success, string $message = '', mixed $data = null, int $statusCode = 200): void {
+        $allowedOrigin = getenv('CORS_ALLOWED_ORIGIN') ?: '*';
         http_response_code($statusCode);
         header('Content-Type: application/json; charset=utf-8');
-        header('Access-Control-Allow-Origin: *');
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: DENY');
+        header('Referrer-Policy: strict-origin-when-cross-origin');
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+        header("Access-Control-Allow-Origin: {$allowedOrigin}");
         header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
-        header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
+        header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, Accept');
         
         echo json_encode([
             'success' => $success,
