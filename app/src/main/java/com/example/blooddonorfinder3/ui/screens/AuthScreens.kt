@@ -628,7 +628,7 @@ fun RegisterScreen(
 ) {
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
-    var age by remember { mutableStateOf("25") }
+    var age by remember { mutableStateOf("") }
     var selectedGender by remember { mutableStateOf("Female") }
     var selectedBloodGroup by remember { mutableStateOf("B+") }
     var area by remember { mutableStateOf("") }
@@ -793,7 +793,7 @@ fun RegisterScreen(
             PrimaryButton(
                 text = "Create profile",
                 onClick = {
-                    val ageInt = age.toIntOrNull() ?: 25
+                    val ageInt = age.toIntOrNull() ?: 0
                     val finalName = if (name.isBlank()) "Donor" else name.trim()
                     val finalArea = if (area.isBlank()) "Chennai, Tamil Nadu" else area.trim()
                     onRegisterComplete(finalName, phone.trim(), ageInt, selectedGender, selectedBloodGroup, finalArea, selectedRole)

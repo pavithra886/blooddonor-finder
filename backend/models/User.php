@@ -66,7 +66,7 @@ class User {
 
     public function create(array $data): int {
         $dob = !empty($data['date_of_birth']) ? trim((string)$data['date_of_birth']) : null;
-        $age = isset($data['age']) && (int)$data['age'] > 0 ? (int)$data['age'] : 25;
+        $age = isset($data['age']) && (int)$data['age'] > 0 ? (int)$data['age'] : null;
         if ($dob !== null) {
             try {
                 $age = (new DateTime($dob))->diff(new DateTime('today'))->y;

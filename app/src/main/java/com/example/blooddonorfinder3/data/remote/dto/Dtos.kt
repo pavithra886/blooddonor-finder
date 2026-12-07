@@ -45,7 +45,7 @@ data class UserProfileDto(
     val email: String? = null,
     val phone: String? = null,
     @SerializedName("blood_group") val bloodGroup: String = "O+",
-    val age: Int = 25,
+    val age: Int = 0,
     val gender: String = "Other",
     @SerializedName("area_name") val areaName: String = "Chennai, Tamil Nadu",
     @SerializedName("current_role") val currentRole: String = "Recipient",
@@ -76,7 +76,7 @@ data class UpdateProfileRequest(
 data class RegisterProfileRequest(
     @SerializedName("full_name") val fullName: String,
     val phone: String? = null,
-    val age: Int = 25,
+    val age: Int = 0,
     val gender: String = "Other",
     @SerializedName("blood_group") val bloodGroup: String = "O+",
     @SerializedName("area_name") val areaName: String = "Chennai, Tamil Nadu",

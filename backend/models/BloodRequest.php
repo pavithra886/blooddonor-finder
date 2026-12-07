@@ -589,12 +589,13 @@ class BloodRequestModel {
 
     public function getMatchesForRequest(int $requestId): array {
         $stmt = $this->db->prepare('
-            SELECT m.*, d.full_name,
-                   CASE WHEN u.show_phone = 1 THEN COALESCE(NULLIF(d.phone_number, ""), NULLIF(u.phone, ""), "") ELSE "" END as phone,
-                   d.blood_group,
+            SELECT m.*,
+                   COALESCE(NULLIF(u.full_name, ""), d.full_name) as full_name,
+                   CASE WHEN u.show_phone = 1 THEN COALESCE(NULLIF(u.phone, ""), NULLIF(d.phone_number, ""), "") ELSE "" END as phone,
+                   COALESCE(NULLIF(u.blood_group, ""), d.blood_group) as blood_group,
                    COALESCE(NULLIF(d.latitude, 0), NULLIF(u.lat, 0)) as lat,
                    COALESCE(NULLIF(d.longitude, 0), NULLIF(u.lng, 0)) as lng,
-                   COALESCE(NULLIF(CONCAT_WS(", ", NULLIF(d.area, ""), NULLIF(d.city, "")), ""), u.area_name) as area_name,
+                   COALESCE(NULLIF(u.area_name, ""), NULLIF(CONCAT_WS(", ", NULLIF(d.area, ""), NULLIF(d.city, "")), "")) as area_name,
                    u.is_demo,
                    m.transit_status
             FROM request_donor_matches m
@@ -603,6 +604,7 @@ class BloodRequestModel {
             WHERE m.request_id = :rid
               AND u.`current_role` = "Donor"
               AND COALESCE(u.is_demo, 0) = 0
+            GROUP BY u.id
             ORDER BY m.score DESC, m.distance_km ASC
         ');
         $stmt->execute(['rid' => $requestId]);

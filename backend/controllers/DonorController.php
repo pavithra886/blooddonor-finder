@@ -95,18 +95,18 @@ class DonorController {
         $sql = "
             SELECT
                 d.donor_id,
-                d.user_id,
-                d.full_name as name,
-                d.blood_group as bloodGroup,
+                u.id as user_id,
+                COALESCE(NULLIF(u.full_name, ''), d.full_name) as name,
+                COALESCE(NULLIF(u.blood_group, ''), d.blood_group) as bloodGroup,
                 CASE
-                    WHEN COALESCE(d.date_of_birth, u.date_of_birth) IS NOT NULL
-                    THEN TIMESTAMPDIFF(YEAR, COALESCE(d.date_of_birth, u.date_of_birth), CURDATE())
-                    ELSE COALESCE(NULLIF(d.age, 0), NULLIF(u.age, 0), 0)
+                    WHEN COALESCE(u.date_of_birth, d.date_of_birth) IS NOT NULL
+                    THEN TIMESTAMPDIFF(YEAR, COALESCE(u.date_of_birth, d.date_of_birth), CURDATE())
+                    ELSE COALESCE(NULLIF(u.age, 0), NULLIF(d.age, 0), 0)
                 END as age,
-                COALESCE(NULLIF(CONCAT_WS(', ', NULLIF(d.area, ''), NULLIF(d.city, '')), ''), u.area_name) as location,
+                COALESCE(NULLIF(u.area_name, ''), NULLIF(CONCAT_WS(', ', NULLIF(d.area, ''), NULLIF(d.city, '')), '')) as location,
                 d.area,
                 d.city,
-                COALESCE(NULLIF(d.phone_number, ''), NULLIF(u.phone, '')) as phone_number,
+                COALESCE(NULLIF(u.phone, ''), NULLIF(d.phone_number, '')) as phone_number,
                 u.show_phone,
                 {$effLatExpr} as lat,
                 {$effLngExpr} as lng,
@@ -131,6 +131,7 @@ class DonorController {
               AND d.blood_group IN ('A+','A-','B+','B-','AB+','AB-','O+','O-')
               AND d.user_id != :cur_uid
               {$coordFilter}
+            GROUP BY u.id
             {$havingClause}
         ";
 
@@ -158,6 +159,17 @@ class DonorController {
         $stmt->execute($params);
 
         $rows = $stmt->fetchAll();
+
+        $seenUserIds = [];
+        $uniqueRows = [];
+        foreach ($rows as $row) {
+            $uid = (int)($row['user_id'] ?? 0);
+            if ($uid > 0 && isset($seenUserIds[$uid])) {
+                continue;
+            }
+            $seenUserIds[$uid] = true;
+            $uniqueRows[] = $row;
+        }
 
         $formatted = array_map(function($r) {
             $parts = preg_split('/\s+/', trim((string)$r['name']));
@@ -208,7 +220,7 @@ class DonorController {
                 'latitude' => $r['lat'] !== null ? (float)$r['lat'] : null,
                 'longitude' => $r['lng'] !== null ? (float)$r['lng'] : null
             ];
-        }, $rows);
+        }, $uniqueRows);
 
         Response::success('Donors retrieved successfully', [
             'count' => count($formatted),
