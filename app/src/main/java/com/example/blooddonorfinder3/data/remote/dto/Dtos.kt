@@ -156,8 +156,21 @@ data class BloodRequestDto(
     val createdAt: String,
     val contactPhone: String = "",
     val selectedDonorId: Int? = null,
+    val acceptedDonorId: Int? = null,
+    val recipientId: Int? = null,
     val acceptedDonorName: String? = null,
     val acceptedDonorPhone: String? = null,
+    val donorArrivedAt: String? = null,
+    val donationCompletedAt: String? = null,
+    val recipientConfirmedAt: String? = null,
+    val disputedAt: String? = null,
+    val disputeReason: String? = null,
+    val donationId: Int? = null,
+    val donationCode: String? = null,
+    val hasFeedback: Boolean = false,
+    val feedbackRating: Int? = null,
+    val feedbackSentiment: String? = null,
+    val feedbackComment: String? = null,
     @SerializedName("request_type") val requestType: String? = "EMERGENCY",
     @SerializedName("patient_name") val patientName: String? = null
 )
@@ -304,18 +317,79 @@ data class FacilityListResponse(
     val hospitals: List<HospitalFacilityDto>
 )
 
+data class DonationFeedbackSummaryDto(
+    val rating: Int = 0,
+    val sentiment: String = "NEUTRAL",
+    val comment: String = ""
+)
+
 data class DonationRecordDto(
     val id: String,
+    val numericId: Int? = null,
+    val requestId: Int? = null,
+    val requestCode: String? = null,
+    val recipientName: String? = null,
     val date: String,
+    val isoDate: String? = null,
     val facilityName: String,
     val type: String = "Whole blood",
     val units: Int = 1,
-    val sourceTag: String = "Self-reported"
+    val sourceTag: String = "Self-reported",
+    val verified: Boolean = false,
+    val verificationStatus: String? = null,
+    val hasFeedback: Boolean = false,
+    val feedback: DonationFeedbackSummaryDto? = null
 )
 
 data class DonationListResponse(
     val totalCount: Int,
+    val totalDonations: Int = 0,
+    val lastDonation: String? = null,
+    val lastDonationIso: String? = null,
+    val firstDonation: String? = null,
+    val timeSinceLastDonation: String? = null,
+    val donorStatus: String = "New Donor",
     val history: List<DonationRecordDto>
+)
+
+data class FeedbackItemDto(
+    val id: Int,
+    val donationCode: String? = null,
+    val requestCode: String? = null,
+    val recipientName: String = "",
+    val rating: Int = 0,
+    val comment: String = "",
+    val sentiment: String = "NEUTRAL",
+    val donationDate: String? = null,
+    val createdAt: String = ""
+)
+
+data class DonorFeedbackStatsDto(
+    val donorId: Int = 0,
+    val positiveCount: Int = 0,
+    val negativeCount: Int = 0,
+    val neutralCount: Int = 0,
+    val totalClassifiedCount: Int = 0,
+    val totalFeedbackCount: Int = 0,
+    val positivePercentage: Double = 0.0,
+    val negativePercentage: Double = 0.0,
+    val averageRating: Double = 0.0,
+    val recentComments: List<FeedbackItemDto> = emptyList()
+)
+
+data class RecipientConfirmRequest(
+    val action: String,
+    val reason: String? = null
+)
+
+data class SubmitFeedbackRequest(
+    val rating: Int,
+    val comment: String = ""
+)
+
+data class SubmitFeedbackResponseData(
+    val ok: Boolean = true,
+    val donorStats: DonorFeedbackStatsDto? = null
 )
 
 data class NotificationItemDto(

@@ -5,6 +5,7 @@ import { requestService } from '../api';
 import { Button, ErrorAlert, Input, SectionCard, Select, useToast } from '../components/ui';
 import { PageHeader } from '../components/ui/PageHeader';
 import { useAuth } from '../context/AuthContext';
+import { acquireRealGps } from '../utils/geolocation';
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
@@ -31,20 +32,16 @@ export function EmergencyPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const attachGps = () => {
-    if (!navigator.geolocation) {
-      setGpsLabel('Geolocation not supported.');
-      return;
-    }
     setGpsLabel('Acquiring GPS...');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLat(pos.coords.latitude);
-        setLng(pos.coords.longitude);
-        setGpsLabel(`GPS attached (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`);
-      },
-      () => setGpsLabel('Unable to acquire GPS permission.'),
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
+    void acquireRealGps(user).then(({ gps, errorMessage }) => {
+      if (gps) {
+        setLat(gps.lat);
+        setLng(gps.lng);
+        setGpsLabel(gps.label);
+      } else {
+        setGpsLabel(errorMessage || 'Unable to acquire GPS permission.');
+      }
+    });
   };
 
   const validate = () => {

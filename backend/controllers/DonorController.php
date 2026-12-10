@@ -325,6 +325,13 @@ class DonorController {
         $showPhone = !empty($r['show_phone']);
         $phone = ($showPhone && !empty($r['phone'])) ? $r['phone'] : '';
 
+        require_once __DIR__ . '/../models/Donation.php';
+        require_once __DIR__ . '/../models/Feedback.php';
+        $donationModel = new Donation();
+        $feedbackModel = new Feedback();
+        $donationStats = $donationModel->getDetailedStatsForUser((int)$r['id']);
+        $feedbackStats = $feedbackModel->getStatsForDonor((int)$r['id']);
+
         Response::success('Donor profile', [
             'id' => 'd' . $r['id'],
             'donor_id' => (int)$r['donor_id'],
@@ -338,10 +345,16 @@ class DonorController {
             'hasDistance' => $hasDistance,
             'bloodGroup' => $r['bloodGroup'],
             'score' => 95,
-            'lastDonation' => !empty($r['last_donation_date']) ? date('d M Y', strtotime($r['last_donation_date'])) : 'No completed donation recorded',
+            'lastDonation' => $donationStats['lastDonation'] ?: 'No previous donation recorded',
+            'firstDonation' => $donationStats['firstDonation'],
+            'timeSinceLastDonation' => $donationStats['timeSinceLastDonation'],
+            'totalDonations' => $donationStats['totalDonations'],
+            'donorStatus' => $donationStats['donorStatus'],
+            'donationHistory' => $donationStats['history'],
+            'feedbackStats' => $feedbackStats,
             'phone' => $phone,
             'canContact' => ($showPhone && !empty($phone)),
-            'bio' => 'Registered available blood donor.',
+            'bio' => 'Registered blood donor.',
             'isAvailable' => ($r['availability_status'] === 'available' && (int)$r['is_available'] === 1),
             'daysRested' => max(0, (int)$r['days_rested']),
             'lat' => $dLat,

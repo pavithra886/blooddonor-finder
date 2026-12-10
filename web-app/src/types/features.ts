@@ -33,18 +33,64 @@ export interface EligibilityCheckRequestDto {
   last_donation_date?: string;
 }
 
+export interface FeedbackItemDto {
+  id: number;
+  donationCode?: string | null;
+  requestCode?: string | null;
+  recipientName: string;
+  rating: number;
+  comment: string;
+  sentiment: 'POSITIVE' | 'NEGATIVE' | 'NEUTRAL' | string;
+  donationDate?: string | null;
+  createdAt: string;
+}
+
+export interface DonorFeedbackStatsDto {
+  donorId: number;
+  positiveCount: number;
+  negativeCount: number;
+  neutralCount: number;
+  totalClassifiedCount: number;
+  totalFeedbackCount: number;
+  positivePercentage: number;
+  negativePercentage: number;
+  averageRating: number;
+  recentComments: FeedbackItemDto[];
+}
+
 export interface DonationRecordDto {
   id: string;
+  numericId?: number;
+  requestId?: number | null;
+  requestCode?: string | null;
+  recipientName?: string | null;
   date: string;
+  isoDate?: string;
   facilityName: string;
   type: string;
   units: number;
   sourceTag: string;
+  verified?: boolean;
+  completionStatus?: string;
+  verificationStatus?: string;
+  hasFeedback?: boolean;
+  feedback?: {
+    rating: number;
+    sentiment: string;
+    comment: string;
+  } | null;
 }
 
 export interface DonationListResponse {
   totalCount: number;
+  totalDonations?: number;
+  lastDonation?: string | null;
+  lastDonationIso?: string | null;
+  firstDonation?: string | null;
+  timeSinceLastDonation?: string | null;
+  donorStatus?: string;
   history: DonationRecordDto[];
+  unverifiedHistory?: DonationRecordDto[];
 }
 
 export interface HospitalFacilityDto {

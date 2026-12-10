@@ -500,5 +500,217 @@ class TrackingController {
             'status' => 'STOPPED'
         ]);
     }
+
+    /**
+     * GET /tracking/request/{id}
+     * Strictly private: only the recipient who created the request and the donor who accepted it can view.
+     */
+    public function getRequestLiveTracking(array $params): void {
+        $auth = AuthMiddleware::authenticate();
+        $userId = (int)$auth['id'];
+        $requestId = (int)($params['id'] ?? 0);
+
+        $stmt = $this->db->prepare('
+            SELECT r.*, d.full_name as donor_name
+            FROM blood_requests r
+            LEFT JOIN users d ON d.id = r.accepted_donor_id
+            WHERE r.id = :id
+            LIMIT 1
+        ');
+        $stmt->execute(['id' => $requestId]);
+        $req = $stmt->fetch();
+        if (!$req) {
+            Response::notFound('Blood request not found');
+        }
+
+        $recipientId = (int)$req['recipient_id'];
+        $acceptedDonorId = (int)($req['accepted_donor_id'] ?? 0);
+        if ($userId !== $recipientId && ($acceptedDonorId === 0 || $userId !== $acceptedDonorId)) {
+            Response::error('Access denied: only the request recipient and accepted donor can view private live tracking.', 403);
+        }
+
+        $activeStatuses = ['ACCEPTED', 'DONOR_SELECTED', 'TRAVELLING', 'REACHED_HOSPITAL', 'DONOR_REACHED'];
+        if (!in_array(strtoupper((string)$req['status']), $activeStatuses, true) || $acceptedDonorId === 0) {
+            Response::success('Private live tracking is not active for this request.', [
+                'can_view' => false,
+                'request_status' => $req['status'],
+                'tracking' => null
+            ]);
+        }
+
+        $sStmt = $this->db->prepare('
+            SELECT * FROM donor_tracking_sessions
+            WHERE request_id = :rid AND donor_id = :did
+            ORDER BY id DESC LIMIT 1
+        ');
+        $sStmt->execute(['rid' => $requestId, 'did' => $acceptedDonorId]);
+        $session = $sStmt->fetch();
+
+        if (!$session || $session['status'] === 'STOPPED') {
+            Response::success('Donor is not currently sharing live information.', [
+                'can_view' => true,
+                'request_status' => $req['status'],
+                'is_sharing' => false,
+                'tracking' => null
+            ]);
+        }
+
+        Response::success('Private live tracking retrieved.', [
+            'can_view' => true,
+            'request_status' => $req['status'],
+            'is_sharing' => true,
+            'tracking' => [
+                'session_id' => (int)$session['id'],
+                'request_id' => $requestId,
+                'donor_id' => $acceptedDonorId,
+                'donor_name' => $req['donor_name'] ?? 'Donor',
+                'donor_lat' => $session['donor_lat'] !== null ? (float)$session['donor_lat'] : null,
+                'donor_lng' => $session['donor_lng'] !== null ? (float)$session['donor_lng'] : null,
+                'availability_status' => $session['availability_status'] ?? 'AVAILABLE',
+                'travel_status' => $session['travel_status'] ?? 'PREPARING',
+                'eta_text' => $session['eta_text'] ?? '',
+                'status_message' => $session['status_message'] ?? '',
+                'last_location_update' => $session['last_location_update'] ?? $session['updated_at'],
+                'hospital_name' => $req['hospital_name'] ?? '',
+                'hospital_lat' => $req['lat'] !== null ? (float)$req['lat'] : null,
+                'hospital_lng' => $req['lng'] !== null ? (float)$req['lng'] : null
+            ]
+        ]);
+    }
+
+    /**
+     * POST /tracking/live-update
+     * Accepted donor updates private live location, availability, travel status, ETA, message, or stops sharing.
+     */
+    public function updateRequestLiveInfo(): void {
+        $auth = AuthMiddleware::authenticate();
+        $donorId = (int)$auth['id'];
+        $body = json_decode(file_get_contents('php://input'), true) ?? [];
+
+        $requestId = (int)($body['request_id'] ?? 0);
+        if ($requestId <= 0) {
+            Response::error('request_id is required', 422);
+        }
+
+        $stmt = $this->db->prepare('SELECT * FROM blood_requests WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $requestId]);
+        $req = $stmt->fetch();
+        if (!$req) {
+            Response::notFound('Blood request not found');
+        }
+
+        if ((int)($req['accepted_donor_id'] ?? 0) !== $donorId) {
+            Response::error('Only the donor who accepted this request can update live information.', 403);
+        }
+
+        $activeStatuses = ['ACCEPTED', 'DONOR_SELECTED', 'TRAVELLING', 'REACHED_HOSPITAL', 'DONOR_REACHED'];
+        if (!in_array(strtoupper((string)$req['status']), $activeStatuses, true)) {
+            Response::error('Live sharing is only available for active accepted requests.', 422);
+        }
+
+        $isSharing = !isset($body['is_sharing']) || (bool)$body['is_sharing'];
+        $recipientId = (int)$req['recipient_id'];
+
+        $existingStmt = $this->db->prepare('
+            SELECT id FROM donor_tracking_sessions
+            WHERE request_id = :rid AND donor_id = :did
+            ORDER BY id DESC LIMIT 1
+        ');
+        $existingStmt->execute(['rid' => $requestId, 'did' => $donorId]);
+        $existing = $existingStmt->fetch();
+
+        if (!$isSharing) {
+            if ($existing) {
+                $this->db->prepare('
+                    UPDATE donor_tracking_sessions
+                    SET status = "STOPPED", stopped_at = NOW(), updated_at = NOW()
+                    WHERE id = :id
+                ')->execute(['id' => $existing['id']]);
+            }
+            Response::success('Live information sharing stopped.', ['is_sharing' => false]);
+        }
+
+        $lat = isset($body['lat']) && $body['lat'] !== '' ? (float)$body['lat'] : null;
+        $lng = isset($body['lng']) && $body['lng'] !== '' ? (float)$body['lng'] : null;
+        $accuracy = isset($body['accuracy']) ? (float)$body['accuracy'] : null;
+        $availability = trim((string)($body['availability_status'] ?? 'AVAILABLE'));
+        $travelStatus = trim((string)($body['travel_status'] ?? 'PREPARING'));
+        $etaText = trim((string)($body['eta_text'] ?? ''));
+        $statusMessage = trim((string)($body['status_message'] ?? ''));
+
+        if ($existing) {
+            $this->db->prepare('
+                UPDATE donor_tracking_sessions
+                SET status = "ACTIVE",
+                    donor_lat = COALESCE(:lat, donor_lat),
+                    donor_lng = COALESCE(:lng, donor_lng),
+                    donor_accuracy = COALESCE(:acc, donor_accuracy),
+                    availability_status = :avail,
+                    travel_status = :travel,
+                    eta_text = :eta,
+                    status_message = :msg,
+                    last_location_update = NOW(),
+                    stopped_at = NULL,
+                    updated_at = NOW()
+                WHERE id = :id
+            ')->execute([
+                'lat' => $lat,
+                'lng' => $lng,
+                'acc' => $accuracy,
+                'avail' => $availability,
+                'travel' => $travelStatus,
+                'eta' => $etaText,
+                'msg' => $statusMessage,
+                'id' => $existing['id']
+            ]);
+        } else {
+            $this->db->prepare('
+                INSERT INTO donor_tracking_sessions
+                    (request_id, recipient_id, donor_id, status, donor_lat, donor_lng, donor_accuracy,
+                     availability_status, travel_status, eta_text, status_message, last_location_update, permission_granted_at, created_at)
+                VALUES
+                    (:rid, :rec_id, :did, "ACTIVE", :lat, :lng, :acc, :avail, :travel, :eta, :msg, NOW(), NOW(), NOW())
+            ')->execute([
+                'rid' => $requestId,
+                'rec_id' => $recipientId,
+                'did' => $donorId,
+                'lat' => $lat,
+                'lng' => $lng,
+                'acc' => $accuracy,
+                'avail' => $availability,
+                'travel' => $travelStatus,
+                'eta' => $etaText,
+                'msg' => $statusMessage
+            ]);
+        }
+
+        // Notify recipient of live update
+        $summaryParts = array_filter([
+            $travelStatus ? str_replace('_', ' ', $travelStatus) : null,
+            $etaText ? "ETA: {$etaText}" : null,
+            $statusMessage ?: null
+        ]);
+        $notifBody = !empty($summaryParts)
+            ? implode(' · ', $summaryParts)
+            : 'Donor updated their live location and status.';
+
+        $this->db->prepare('
+            INSERT INTO notifications (user_id, title, body, type, is_read, reference_id, created_at)
+            VALUES (:uid, "Donor Live Update", :body, "TRACKING_UPDATE", 0, :ref, NOW())
+        ')->execute([
+            'uid' => $recipientId,
+            'body' => $notifBody,
+            'ref' => $requestId
+        ]);
+
+        Response::success('Live information updated.', [
+            'is_sharing' => true,
+            'request_id' => $requestId,
+            'availability_status' => $availability,
+            'travel_status' => $travelStatus,
+            'eta_text' => $etaText,
+            'status_message' => $statusMessage
+        ]);
+    }
 }
 

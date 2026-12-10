@@ -39,10 +39,14 @@ fun ActiveRequestsScreen(
     val stats by viewModel.requestStats.collectAsState()
     val allRequests by viewModel.userRequests.collectAsState()
     val isLoading by viewModel.isUserRequestsLoading.collectAsState()
+    val userRole by viewModel.userRole.collectAsState()
     val cancellingRequestId by viewModel.cancellingRequestId.collectAsState()
     val statusMessage by viewModel.statusMessage.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var requestToCancel by remember { mutableStateOf<BloodRequest?>(null) }
+    var feedbackTarget by remember { mutableStateOf<BloodRequest?>(null) }
+    var feedbackRating by remember { mutableIntStateOf(5) }
+    var feedbackComment by remember { mutableStateOf("") }
 
     // 0: Pending, 1: Accepted, 2: Fulfilled, 3: Cancelled
     var selectedFilterIndex by rememberSaveable { mutableIntStateOf(0) }
@@ -377,17 +381,98 @@ fun ActiveRequestsScreen(
                     filteredRequests.forEach { req ->
                         RequestItemCard(
                             request = req,
+                            isDonor = userRole.equals("Donor", ignoreCase = true),
                             isCancelling = (cancellingRequestId == req.id),
                             onDetailsClick = onRequestDetailsClick,
+                            onAcceptClick = {
+                                viewModel.respondToRequest(req.id, "accept")
+                            },
                             onCancelClick = {
                                 requestToCancel = req
                             },
                             onFulfillClick = {
                                 viewModel.fulfillRequest(req.id)
+                            },
+                            onConfirmDonationClick = {
+                                viewModel.recipientConfirmDonation(req.id, "confirm")
+                            },
+                            onDisputeDonationClick = {
+                                viewModel.recipientConfirmDonation(req.id, "dispute", "Recipient disputed completion.")
+                            },
+                            onGiveFeedbackClick = {
+                                feedbackTarget = req
+                                feedbackRating = 5
+                                feedbackComment = ""
                             }
                         )
                     }
                 }
+            }
+
+            if (feedbackTarget != null) {
+                AlertDialog(
+                    onDismissRequest = { feedbackTarget = null },
+                    title = {
+                        Text(
+                            text = "Submit Donation Feedback",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = NeutralDark
+                        )
+                    },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                text = "Rate donor ${feedbackTarget?.acceptedDonorName ?: "Donor"} for request #${feedbackTarget?.id}",
+                                fontSize = 13.sp,
+                                color = NeutralMedium
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                (1..5).forEach { star ->
+                                    Surface(
+                                        onClick = { feedbackRating = star },
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = if (star <= feedbackRating) Color(0xFFFEF3C7) else Color(0xFFF1F5F9)
+                                    ) {
+                                        Text(
+                                            text = "${star}★",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (star <= feedbackRating) Color(0xFFB45309) else NeutralMedium,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            OutlinedTextField(
+                                value = feedbackComment,
+                                onValueChange = { feedbackComment = it },
+                                label = { Text("Comments") },
+                                placeholder = { Text("Write feedback about the donation...") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                val target = feedbackTarget ?: return@Button
+                                val ref = target.donationCode ?: target.donationId?.toString() ?: target.id
+                                viewModel.submitDonationFeedback(ref, feedbackRating, feedbackComment.trim()) {
+                                    feedbackTarget = null
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = BloodRedPrimary)
+                        ) {
+                            Text("Submit", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { feedbackTarget = null }) {
+                            Text("Cancel", color = NeutralMedium)
+                        }
+                    }
+                )
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -416,10 +501,15 @@ fun ActiveRequestsScreen(
 @Composable
 private fun RequestItemCard(
     request: BloodRequest,
+    isDonor: Boolean = false,
     isCancelling: Boolean = false,
     onDetailsClick: () -> Unit,
+    onAcceptClick: () -> Unit = {},
     onCancelClick: () -> Unit,
-    onFulfillClick: () -> Unit
+    onFulfillClick: () -> Unit,
+    onConfirmDonationClick: () -> Unit = {},
+    onDisputeDonationClick: () -> Unit = {},
+    onGiveFeedbackClick: () -> Unit = {}
 ) {
     Surface(
         onClick = onDetailsClick,
@@ -447,10 +537,12 @@ private fun RequestItemCard(
                     )
                 }
 
-                val statusLabel = when (request.status) {
-                    RequestStatus.ACCEPTED -> "Accepted"
-                    RequestStatus.FULFILLED -> "Fulfilled"
-                    RequestStatus.CANCELLED -> "Cancelled"
+                val statusLabel = when {
+                    request.rawStatus == "DONOR_REACHED" -> "Donor Reached"
+                    request.rawStatus == "AWAITING_RECIPIENT_CONFIRMATION" -> "Awaiting Recipient Confirmation"
+                    request.status == RequestStatus.ACCEPTED -> "Accepted"
+                    request.status == RequestStatus.FULFILLED -> "Fulfilled"
+                    request.status == RequestStatus.CANCELLED -> "Cancelled"
                     else -> "Pending"
                 }
 
@@ -525,6 +617,18 @@ private fun RequestItemCard(
             // Action Buttons for Real-Time Updates
             if (request.status == RequestStatus.PENDING) {
                 Spacer(modifier = Modifier.height(8.dp))
+                if (isDonor) {
+                    Button(
+                        onClick = onAcceptClick,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A), contentColor = Color.White),
+                        modifier = Modifier.fillMaxWidth().height(38.dp)
+                    ) {
+                        Icon(imageVector = Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Accept Request", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                } else {
                 OutlinedButton(
                     onClick = onCancelClick,
                     enabled = !isCancelling,
@@ -541,6 +645,31 @@ private fun RequestItemCard(
                         Icon(imageVector = Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Cancel Request", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+                }
+            } else if (request.rawStatus == "AWAITING_RECIPIENT_CONFIRMATION") {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onDisputeDonationClick,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = BloodRedPrimary),
+                        border = BorderStroke(1.dp, BloodRedPrimary),
+                        modifier = Modifier.weight(1f).height(38.dp)
+                    ) {
+                        Text("Dispute", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
+                    Button(
+                        onClick = onConfirmDonationClick,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = GreenSuccess),
+                        modifier = Modifier.weight(1.4f).height(38.dp)
+                    ) {
+                        Text("Confirm Donation", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
                 }
             } else if (request.status == RequestStatus.ACCEPTED) {
@@ -575,6 +704,34 @@ private fun RequestItemCard(
                         Icon(imageVector = Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Mark Fulfilled", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                }
+            } else if (request.status == RequestStatus.FULFILLED) {
+                Spacer(modifier = Modifier.height(8.dp))
+                if (!request.hasFeedback) {
+                    Button(
+                        onClick = onGiveFeedbackClick,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                        modifier = Modifier.fillMaxWidth().height(38.dp)
+                    ) {
+                        Text("Give Feedback", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                } else if (!request.feedbackSentiment.isNullOrBlank()) {
+                    val sent = request.feedbackSentiment.uppercase()
+                    val (bg, fg) = when (sent) {
+                        "POSITIVE" -> Pair(GreenSuccessLight, GreenSuccess)
+                        "NEGATIVE" -> Pair(BloodRedLight, BloodRedPrimary)
+                        else -> Pair(Color(0xFFF1F5F9), NeutralMedium)
+                    }
+                    Surface(shape = RoundedCornerShape(10.dp), color = bg) {
+                        Text(
+                            text = "$sent Feedback (${request.feedbackRating ?: 0}★)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = fg,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
                     }
                 }
             }

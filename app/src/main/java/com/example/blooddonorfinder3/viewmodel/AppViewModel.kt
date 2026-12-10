@@ -203,6 +203,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _donationHistory = MutableStateFlow<List<DonationRecord>>(emptyList())
     val donationHistory: List<DonationRecord> get() = _donationHistory.value
 
+    private val _donationStats = MutableStateFlow<DonationListResponse?>(null)
+    val donationStats: StateFlow<DonationListResponse?> = _donationStats.asStateFlow()
+
+    private val _myFeedbackStats = MutableStateFlow<DonorFeedbackStatsDto?>(null)
+    val myFeedbackStats: StateFlow<DonorFeedbackStatsDto?> = _myFeedbackStats.asStateFlow()
+
     // Real Donor Eligibility State
     private val _eligibilityState = MutableStateFlow<EligibilityProfileDto?>(null)
     val eligibilityState: StateFlow<EligibilityProfileDto?> = _eligibilityState.asStateFlow()
@@ -239,6 +245,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         // Start background location sync worker if logged in
         if (tokenManager.isLoggedIn()) {
             refreshUserProfile()
+            loadDonationAndFeedbackStats()
             LocationUpdateWorker.schedulePeriodic(application)
             geofenceManager.refreshGeofences()
         }
@@ -1298,6 +1305,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun respondToRequest(requestId: String, action: String) {
+        viewModelScope.launch {
+            _statusMessage.value = null
+            val res = requestRepo.respondToRequest(requestId, action)
+            if (res is Error) {
+                _statusMessage.value = res.message
+            } else {
+                _statusMessage.value = if (action == "accept") {
+                    "Request accepted! Recipient notified."
+                } else {
+                    "Request declined."
+                }
+                loadRequestStats()
+                loadUserRequests()
+            }
+        }
+    }
+
     fun acceptRequest() {
         val cur = _activeRequest.value ?: return
         _activeRequest.value = cur.copy(status = RequestStatus.ACCEPTED)
@@ -1371,7 +1396,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                                 else -> UrgencyLevel.URGENT
                             },
                             status = when (r.status.uppercase()) {
-                                "ACCEPTED", "DONOR_SELECTED", "TRAVELLING", "REACHED_HOSPITAL", "SCREENING" -> RequestStatus.ACCEPTED
+                                "ACCEPTED", "DONOR_SELECTED", "TRAVELLING", "REACHED_HOSPITAL", "DONOR_REACHED", "SCREENING", "AWAITING_RECIPIENT_CONFIRMATION" -> RequestStatus.ACCEPTED
                                 "FULFILLED" -> RequestStatus.FULFILLED
                                 "CANCELLED" -> RequestStatus.CANCELLED
                                 else -> RequestStatus.PENDING
@@ -1379,7 +1404,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             alertRadiusKm = r.alertRadiusKm,
                             notifiedCount = r.notifiedCount,
                             createdAt = r.createdAt,
-                            contactPhone = r.contactPhone
+                            contactPhone = r.contactPhone,
+                            rawStatus = r.status.uppercase(),
+                            acceptedDonorId = r.acceptedDonorId,
+                            acceptedDonorName = r.acceptedDonorName,
+                            donorArrivedAt = r.donorArrivedAt,
+                            donationCompletedAt = r.donationCompletedAt,
+                            donationId = r.donationId,
+                            donationCode = r.donationCode,
+                            hasFeedback = r.hasFeedback,
+                            feedbackRating = r.feedbackRating,
+                            feedbackSentiment = r.feedbackSentiment,
+                            feedbackComment = r.feedbackComment
                         )
                     }
                     _userRequests.value = list
@@ -1436,6 +1472,99 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     _statusMessage.value = res.message
                 }
                 else -> {}
+            }
+        }
+    }
+
+    fun loadDonationAndFeedbackStats() {
+        viewModelScope.launch {
+            try {
+                val donResp = api.getDonations()
+                if (donResp.isSuccessful && donResp.body()?.success == true) {
+                    _donationStats.value = donResp.body()?.data
+                }
+            } catch (_: Exception) {}
+            try {
+                val fbResp = api.getMyFeedback()
+                if (fbResp.isSuccessful && fbResp.body()?.success == true) {
+                    _myFeedbackStats.value = fbResp.body()?.data
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
+    fun donorReached(requestId: String, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                val resp = api.donorReached(requestId)
+                if (resp.isSuccessful && resp.body()?.success == true) {
+                    _statusMessage.value = resp.body()?.message ?: "Arrival recorded. Recipient notified."
+                    loadUserRequests()
+                    loadRequestStats()
+                    loadNotifications()
+                    onSuccess()
+                } else {
+                    _statusMessage.value = "Unable to mark arrival."
+                }
+            } catch (e: Exception) {
+                _statusMessage.value = e.message ?: "Network error"
+            }
+        }
+    }
+
+    fun donorComplete(requestId: String, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                val resp = api.donorComplete(requestId)
+                if (resp.isSuccessful && resp.body()?.success == true) {
+                    _statusMessage.value = resp.body()?.message ?: "Donation marked complete. Awaiting recipient confirmation."
+                    loadUserRequests()
+                    loadRequestStats()
+                    loadNotifications()
+                    onSuccess()
+                } else {
+                    _statusMessage.value = "Unable to complete donation."
+                }
+            } catch (e: Exception) {
+                _statusMessage.value = e.message ?: "Network error"
+            }
+        }
+    }
+
+    fun recipientConfirmDonation(requestId: String, action: String, reason: String? = null, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                val resp = api.recipientConfirm(requestId, RecipientConfirmRequest(action = action, reason = reason))
+                if (resp.isSuccessful && resp.body()?.success == true) {
+                    _statusMessage.value = resp.body()?.message ?: "Updated donation confirmation."
+                    loadUserRequests()
+                    loadRequestStats()
+                    loadDonationHistory()
+                    loadDonationAndFeedbackStats()
+                    onSuccess()
+                } else {
+                    _statusMessage.value = "Unable to update confirmation."
+                }
+            } catch (e: Exception) {
+                _statusMessage.value = e.message ?: "Network error"
+            }
+        }
+    }
+
+    fun submitDonationFeedback(donationRef: String, rating: Int, comment: String, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                val resp = api.submitFeedback(donationRef, SubmitFeedbackRequest(rating = rating, comment = comment))
+                if (resp.isSuccessful && resp.body()?.success == true) {
+                    _statusMessage.value = resp.body()?.message ?: "Feedback submitted!"
+                    loadUserRequests()
+                    loadDonationAndFeedbackStats()
+                    onSuccess()
+                } else {
+                    _statusMessage.value = "Unable to submit feedback."
+                }
+            } catch (e: Exception) {
+                _statusMessage.value = e.message ?: "Network error"
             }
         }
     }

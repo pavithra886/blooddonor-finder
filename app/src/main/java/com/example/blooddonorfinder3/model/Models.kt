@@ -54,7 +54,18 @@ data class BloodRequest(
     val patientName: String? = null,
     val hospitalAddress: String? = null,
     val lat: Double = 13.0805,
-    val lng: Double = 80.2801
+    val lng: Double = 80.2801,
+    val rawStatus: String = "PENDING",
+    val acceptedDonorId: Int? = null,
+    val acceptedDonorName: String? = null,
+    val donorArrivedAt: String? = null,
+    val donationCompletedAt: String? = null,
+    val donationId: Int? = null,
+    val donationCode: String? = null,
+    val hasFeedback: Boolean = false,
+    val feedbackRating: Int? = null,
+    val feedbackSentiment: String? = null,
+    val feedbackComment: String? = null
 )
 
 data class DonationRecord(

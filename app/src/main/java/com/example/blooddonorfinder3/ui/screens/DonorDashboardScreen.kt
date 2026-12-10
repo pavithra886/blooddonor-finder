@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.blooddonorfinder3.model.BloodRequest
+import com.example.blooddonorfinder3.model.RequestStatus
 import com.example.blooddonorfinder3.ui.components.*
 import com.example.blooddonorfinder3.ui.theme.*
 
@@ -52,6 +53,9 @@ fun DonorDashboardScreen(
     normalRequests: List<BloodRequest> = emptyList(),
     onAcceptRequest: (BloodRequest) -> Unit = {},
     onRejectRequest: (BloodRequest) -> Unit = {},
+    onDonorReached: (BloodRequest) -> Unit = {},
+    onDonorComplete: (BloodRequest) -> Unit = {},
+    feedbackStats: com.example.blooddonorfinder3.data.remote.dto.DonorFeedbackStatsDto? = null,
     onAiBloodGuideClick: () -> Unit = {},
     onSwitchRoleClick: () -> Unit = {},
     onManageAlertsClick: () -> Unit,
@@ -585,6 +589,131 @@ fun DonorDashboardScreen(
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                         ) {
                             Text("Alert Settings →", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = BloodRedPrimary)
+                        }
+                    }
+                }
+            }
+
+            // ================= ACTIVE ACCEPTED REQUEST (ARRIVAL & COMPLETION) =================
+            if (acceptedRequest != null && acceptedRequest.status == RequestStatus.ACCEPTED) {
+                val st = acceptedRequest.rawStatus.uppercase()
+                val canArrive = st in listOf("ACCEPTED", "DONOR_SELECTED", "TRAVELLING", "REACHED_HOSPITAL")
+                val canComplete = st in listOf("DONOR_REACHED", "SCREENING")
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = SurfaceCard,
+                    border = BorderStroke(1.5.dp, Color(0xFFBFDBFE)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Accepted Request #${acceptedRequest.id}",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = NeutralDark
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(0xFFEFF6FF)
+                            ) {
+                                Text(
+                                    text = when (st) {
+                                        "DONOR_REACHED" -> "Donor Reached"
+                                        "AWAITING_RECIPIENT_CONFIRMATION" -> "Awaiting Recipient Confirmation"
+                                        else -> "Accepted"
+                                    },
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF2563EB),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "${acceptedRequest.hospitalName} • Recipient: ${acceptedRequest.recipientName}",
+                            fontSize = 12.sp,
+                            color = NeutralMedium
+                        )
+                        if (canArrive) {
+                            Button(
+                                onClick = { onDonorReached(acceptedRequest) },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                                modifier = Modifier.fillMaxWidth().height(44.dp)
+                            ) {
+                                Text("Reached Destination", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        } else if (canComplete) {
+                            Button(
+                                onClick = { onDonorComplete(acceptedRequest) },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = BloodRedPrimary),
+                                modifier = Modifier.fillMaxWidth().height(44.dp)
+                            ) {
+                                Text("Blood Donated / Complete Donation", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ================= RECIPIENT FEEDBACK SUMMARY =================
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = SurfaceCard,
+                border = BorderStroke(1.dp, BorderLight),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Recipient Feedback",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = NeutralDark
+                    )
+                    if (feedbackStats == null || feedbackStats.totalFeedbackCount == 0) {
+                        Text(
+                            text = "No feedback yet",
+                            fontSize = 13.sp,
+                            color = NeutralMedium
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(shape = RoundedCornerShape(10.dp), color = GreenSuccessLight) {
+                                Text(
+                                    text = "Positive: ${feedbackStats.positivePercentage}%",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = GreenSuccess,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            Surface(shape = RoundedCornerShape(10.dp), color = BloodRedLight) {
+                                Text(
+                                    text = "Negative: ${feedbackStats.negativePercentage}%",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = BloodRedPrimary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFFEF3C7)) {
+                                Text(
+                                    text = "${feedbackStats.averageRating}★ (${feedbackStats.totalClassifiedCount})",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF92400E),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
                 }

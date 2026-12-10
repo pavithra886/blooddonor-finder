@@ -4,6 +4,7 @@ import type {
   CompatibilityMatrixDto,
   DonationListResponse,
   DonationRecordDto,
+  DonorFeedbackStatsDto,
   EligibilityCheckRequestDto,
   EligibilityProfileDto,
   FacilityListResponse,
@@ -39,6 +40,33 @@ export const featureService = {
     units?: number;
   }): Promise<DonationRecordDto> {
     const res = await apiClient.post<ApiResponse<DonationRecordDto>>('/me/donations', payload);
+    return unwrapApiResponse(res);
+  },
+
+  // Feedback
+  async submitFeedback(
+    donationIdOrCode: string | number,
+    rating: number,
+    comment: string
+  ): Promise<{ feedback: unknown; donorStats: DonorFeedbackStatsDto }> {
+    const res = await apiClient.post<
+      ApiResponse<{ feedback: unknown; donorStats: DonorFeedbackStatsDto }>
+    >(`/donations/${encodeURIComponent(String(donationIdOrCode))}/feedback`, {
+      rating,
+      comment,
+    });
+    return unwrapApiResponse(res);
+  },
+
+  async getMyFeedback(): Promise<DonorFeedbackStatsDto> {
+    const res = await apiClient.get<ApiResponse<DonorFeedbackStatsDto>>('/me/feedback');
+    return unwrapApiResponse(res);
+  },
+
+  async getDonorFeedback(donorId: number | string): Promise<DonorFeedbackStatsDto> {
+    const res = await apiClient.get<ApiResponse<DonorFeedbackStatsDto>>(
+      `/donors/${encodeURIComponent(String(donorId))}/feedback`
+    );
     return unwrapApiResponse(res);
   },
 

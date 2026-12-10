@@ -541,6 +541,60 @@ def regenerate_response(payload: Dict[str, Any]):
     }
 
 
+class SentimentRequest(BaseModel):
+    comment: str = Field(default="", max_length=2000)
+    rating: Optional[int] = Field(default=None, ge=1, le=5)
+
+
+_POS_WORDS = {
+    "thank", "thanks", "thankful", "grateful", "kind", "helpful", "fast", "quick",
+    "prompt", "polite", "respectful", "caring", "professional", "saved", "lifesaver",
+    "amazing", "great", "excellent", "wonderful", "good", "best", "responsive",
+    "cooperative", "supportive", "friendly", "punctual", "ontime", "on-time", "gentle",
+    "smooth", "blessed", "hero", "timely", "arrived", "reliable", "recommend"
+}
+_NEG_WORDS = {
+    "rude", "late", "delayed", "unresponsive", "refused", "cancelled", "canceled",
+    "bad", "worst", "terrible", "horrible", "awful", "poor", "unhelpful", "arrogant",
+    "dishonest", "fake", "scam", "money", "demanded", "harassed", "aggressive",
+    "no-show", "noshow", "disappointed", "ignored", "slow", "misleading", "problem",
+    "angry", "unprofessional", "never"
+}
+_NEGATIONS = {"not", "no", "never", "hardly", "barely", "didnt", "didn't", "wasnt", "wasn't", "isnt", "isn't"}
+
+
+@app.post("/sentiment")
+def analyze_feedback_sentiment(req: SentimentRequest):
+    import re
+    text = (req.comment or "").strip().lower()
+    tokens = re.findall(r"[a-z0-9'-]+", text)
+    score = 0.0
+    for idx, tok in enumerate(tokens):
+        negated = idx > 0 and tokens[idx - 1] in _NEGATIONS
+        if tok in _POS_WORDS:
+            score += (-1.0 if negated else 1.0)
+        elif tok in _NEG_WORDS:
+            score += (0.5 if negated else -1.2)
+
+    if abs(score) < 0.4 and req.rating is not None:
+        if req.rating >= 4:
+            score += 0.8
+        elif req.rating <= 2:
+            score -= 0.8
+
+    if score >= 0.5:
+        sentiment = "POSITIVE"
+        confidence = min(0.98, round(0.65 + min(score, 4.0) * 0.08, 3))
+    elif score <= -0.5:
+        sentiment = "NEGATIVE"
+        confidence = min(0.98, round(0.65 + min(abs(score), 4.0) * 0.08, 3))
+    else:
+        sentiment = "NEUTRAL"
+        confidence = 0.70
+
+    return {"sentiment": sentiment, "confidence": confidence}
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

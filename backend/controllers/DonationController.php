@@ -21,11 +21,8 @@ class DonationController {
      */
     public function list(): void {
         $auth = AuthMiddleware::authenticate();
-        $history = $this->model->getForUser((int)$auth['id']);
-        Response::success('Donation history', [
-            'totalCount' => count($history),
-            'history' => $history
-        ]);
+        $stats = $this->model->getDetailedStatsForUser((int)$auth['id']);
+        Response::success('Donation history', $stats);
     }
 
     /**

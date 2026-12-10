@@ -18,11 +18,17 @@ class Donation {
      */
     public function getForUser(int $userId): array {
         $stmt = $this->db->prepare('
-            SELECT * FROM donations 
-            WHERE donor_id = :uid
-              AND completion_status = "COMPLETED"
-              AND verification_status = "VERIFIED"
-            ORDER BY donation_date DESC, created_at DESC
+            SELECT dn.*, u.full_name as recipient_name, br.request_code,
+                   df.id as feedback_id, df.rating as feedback_rating,
+                   df.sentiment as feedback_sentiment, df.comment as feedback_comment
+            FROM donations dn
+            LEFT JOIN users u ON u.id = dn.recipient_id
+            LEFT JOIN blood_requests br ON br.id = dn.request_id
+            LEFT JOIN donor_feedback df ON df.donation_id = dn.id
+            WHERE dn.donor_id = :uid
+              AND dn.completion_status = "COMPLETED"
+              AND dn.verification_status = "VERIFIED"
+            ORDER BY dn.donation_date DESC, dn.created_at DESC, dn.id DESC
         ');
         $stmt->execute(['uid' => $userId]);
         $rows = $stmt->fetchAll();
@@ -30,6 +36,10 @@ class Donation {
         return array_map(function($r) {
             return [
                 'id' => $r['donation_code'],
+                'numericId' => (int)$r['id'],
+                'requestId' => $r['request_id'] ? (int)$r['request_id'] : null,
+                'requestCode' => $r['request_code'] ?? null,
+                'recipientName' => $r['recipient_name'] ?? null,
                 'date' => date('d M Y', strtotime($r['donation_date'])),
                 'isoDate' => $r['donation_date'],
                 'facilityName' => $r['facility_name'],
@@ -38,9 +48,87 @@ class Donation {
                 'sourceTag' => $r['source_tag'],
                 'verified' => (bool)$r['verified'],
                 'completionStatus' => $r['completion_status'] ?? 'COMPLETED',
-                'verificationStatus' => $r['verification_status'] ?? 'VERIFIED'
+                'verificationStatus' => $r['verification_status'] ?? 'VERIFIED',
+                'verifiedAt' => $r['verified_at'] ?? null,
+                'hasFeedback' => !empty($r['feedback_id']),
+                'feedback' => !empty($r['feedback_id']) ? [
+                    'rating' => (int)$r['feedback_rating'],
+                    'sentiment' => $r['feedback_sentiment'],
+                    'comment' => $r['feedback_comment'] ?? ''
+                ] : null
             ];
         }, $rows);
+    }
+
+    /**
+     * Format human-readable elapsed time from a real YYYY-MM-DD date.
+     */
+    public static function formatTimeSince(?string $isoDate): ?string {
+        if (empty($isoDate)) {
+            return null;
+        }
+        try {
+            $d1 = new DateTime($isoDate);
+            $d2 = new DateTime('today');
+            if ($d1 > $d2) {
+                return 'Today';
+            }
+            $diff = $d1->diff($d2);
+            if ($diff->y > 0) {
+                return $diff->y === 1 ? '1 year ago' : "{$diff->y} years ago";
+            }
+            if ($diff->m > 0) {
+                return $diff->m === 1 ? '1 month ago' : "{$diff->m} months ago";
+            }
+            if ($diff->d === 0) {
+                return 'Today';
+            }
+            return $diff->d === 1 ? '1 day ago' : "{$diff->d} days ago";
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Return full verified donation stats, verified history, and separate unverified self-reports.
+     */
+    public function getDetailedStatsForUser(int $userId): array {
+        $history = $this->getForUser($userId);
+        $total = count($history);
+        $lastIso = $total > 0 ? $history[0]['isoDate'] : null;
+        $firstIso = $total > 0 ? $history[$total - 1]['isoDate'] : null;
+
+        $stmtUnv = $this->db->prepare('
+            SELECT * FROM donations
+            WHERE donor_id = :uid AND verification_status != "VERIFIED"
+            ORDER BY donation_date DESC, id DESC
+        ');
+        $stmtUnv->execute(['uid' => $userId]);
+        $unverified = array_map(function($r) {
+            return [
+                'id' => $r['donation_code'],
+                'date' => date('d M Y', strtotime($r['donation_date'])),
+                'isoDate' => $r['donation_date'],
+                'facilityName' => $r['facility_name'],
+                'type' => $r['donation_type'],
+                'units' => (int)$r['units'],
+                'sourceTag' => $r['source_tag'],
+                'verified' => false,
+                'verificationStatus' => $r['verification_status']
+            ];
+        }, $stmtUnv->fetchAll());
+
+        return [
+            'totalCount' => $total,
+            'totalDonations' => $total,
+            'lastDonation' => $lastIso ? date('d M Y', strtotime($lastIso)) : null,
+            'lastDonationIso' => $lastIso,
+            'firstDonation' => $firstIso ? date('d M Y', strtotime($firstIso)) : null,
+            'timeSinceLastDonation' => self::formatTimeSince($lastIso),
+            'donorStatus' => $total > 0 ? 'Verified Donor' : 'New Donor',
+            'history' => $history,
+            'unverifiedHistory' => $unverified
+        ];
     }
 
     /**
@@ -127,6 +215,8 @@ class Donation {
 
         // Update donor's last_donation_date ONLY after verified completion
         $this->db->prepare('UPDATE users SET last_donation_date = :ddate WHERE id = :uid')
+                 ->execute(['ddate' => $today, 'uid' => $donorId]);
+        $this->db->prepare('UPDATE donors SET last_donation_date = :ddate WHERE user_id = :uid')
                  ->execute(['ddate' => $today, 'uid' => $donorId]);
 
         // Write audit trail

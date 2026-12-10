@@ -69,9 +69,79 @@ export const requestService = {
     unwrapApiResponse(res);
   },
 
+  async donorReached(requestId: string): Promise<BloodRequestDto> {
+    const res = await apiClient.post<ApiResponse<BloodRequestDto>>(
+      `/requests/${encodeURIComponent(requestId)}/donor-reached`
+    );
+    return unwrapApiResponse(res);
+  },
+
+  async donorComplete(requestId: string): Promise<BloodRequestDto> {
+    const res = await apiClient.post<ApiResponse<BloodRequestDto>>(
+      `/requests/${encodeURIComponent(requestId)}/donor-complete`
+    );
+    return unwrapApiResponse(res);
+  },
+
+  async recipientConfirm(
+    requestId: string,
+    action: 'confirm' | 'dispute',
+    reason?: string
+  ): Promise<{ verified: boolean; request: BloodRequestDto }> {
+    const res = await apiClient.post<ApiResponse<{ verified: boolean; request: BloodRequestDto }>>(
+      `/requests/${encodeURIComponent(requestId)}/recipient-confirm`,
+      { action, reason }
+    );
+    return unwrapApiResponse(res);
+  },
+
   async getTimeline(requestId: string): Promise<TimelineItemDto[]> {
     const res = await apiClient.get<ApiResponse<TimelineItemDto[]>>(
       `/requests/${encodeURIComponent(requestId)}/timeline`
+    );
+    return unwrapApiResponse(res);
+  },
+
+  async getRequestLiveTracking(requestId: string): Promise<{
+    can_view: boolean;
+    request_status: string;
+    is_sharing?: boolean;
+    tracking: {
+      session_id: number;
+      request_id: number;
+      donor_id: number;
+      donor_name: string;
+      donor_lat: number | null;
+      donor_lng: number | null;
+      availability_status: string;
+      travel_status: string;
+      eta_text: string;
+      status_message: string;
+      last_location_update: string;
+      hospital_name: string;
+      hospital_lat: number | null;
+      hospital_lng: number | null;
+    } | null;
+  }> {
+    const res = await apiClient.get<ApiResponse<any>>(
+      `/tracking/request/${encodeURIComponent(requestId)}`
+    );
+    return unwrapApiResponse(res);
+  },
+
+  async updateRequestLiveInfo(payload: {
+    request_id: number;
+    lat?: number | null;
+    lng?: number | null;
+    availability_status?: string;
+    travel_status?: string;
+    eta_text?: string;
+    status_message?: string;
+    is_sharing?: boolean;
+  }): Promise<{ is_sharing: boolean }> {
+    const res = await apiClient.post<ApiResponse<{ is_sharing: boolean }>>(
+      '/tracking/live-update',
+      payload
     );
     return unwrapApiResponse(res);
   },

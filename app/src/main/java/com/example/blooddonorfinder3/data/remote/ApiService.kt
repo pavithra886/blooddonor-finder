@@ -141,6 +141,30 @@ interface ApiService {
     @POST("requests/{id}/fulfill")
     suspend fun fulfillRequest(@Path("id") requestId: String): Response<ApiResponse<Any>>
 
+    @POST("requests/{id}/donor-reached")
+    suspend fun donorReached(@Path("id") requestId: String): Response<ApiResponse<BloodRequestDto>>
+
+    @POST("requests/{id}/donor-complete")
+    suspend fun donorComplete(@Path("id") requestId: String): Response<ApiResponse<BloodRequestDto>>
+
+    @POST("requests/{id}/recipient-confirm")
+    suspend fun recipientConfirm(
+        @Path("id") requestId: String,
+        @Body payload: RecipientConfirmRequest
+    ): Response<ApiResponse<Map<String, Any>>>
+
+    @POST("donations/{id}/feedback")
+    suspend fun submitFeedback(
+        @Path("id") donationRef: String,
+        @Body payload: SubmitFeedbackRequest
+    ): Response<ApiResponse<SubmitFeedbackResponseData>>
+
+    @GET("me/feedback")
+    suspend fun getMyFeedback(): Response<ApiResponse<DonorFeedbackStatsDto>>
+
+    @GET("donors/{id}/feedback")
+    suspend fun getDonorFeedback(@Path("id") donorId: String): Response<ApiResponse<DonorFeedbackStatsDto>>
+
     @GET("requests/{id}/timeline")
     suspend fun getTimeline(@Path("id") requestId: String): Response<ApiResponse<List<TimelineItemDto>>>
 
@@ -246,5 +270,11 @@ interface ApiService {
 
     @POST("tracking/{id}/stop")
     suspend fun stopTracking(@Path("id") sessionId: Int): Response<ApiResponse<Any>>
+
+    @GET("tracking/request/{id}")
+    suspend fun getRequestLiveTracking(@Path("id") requestId: String): Response<ApiResponse<Map<String, Any?>>>
+
+    @POST("tracking/live-update")
+    suspend fun updateRequestLiveInfo(@Body body: Map<String, @JvmSuppressWildcards Any?>): Response<ApiResponse<Map<String, Any?>>>
 }
 

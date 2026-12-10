@@ -15,6 +15,7 @@ import {
 import { PageHeader } from '../components/ui/PageHeader';
 import { useAuth } from '../context/AuthContext';
 import type { DonorDto, TrackingSessionDto } from '../types';
+import { acquireRealGps } from '../utils/geolocation';
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const RADIUS_OPTIONS = [5, 10, 25, 50];
@@ -40,25 +41,17 @@ export function FindDonorsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const acquireGps = useCallback(() => {
-    if (!navigator.geolocation) {
-      setGpsStatus('Browser geolocation is not supported.');
-      return;
-    }
     setGpsStatus('Acquiring GPS...');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLat(pos.coords.latitude);
-        setLng(pos.coords.longitude);
-        setGpsStatus(
-          `GPS active (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`
-        );
-      },
-      () => {
-        setGpsStatus('Location permission denied or unavailable.');
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
-  }, []);
+    void acquireRealGps(user).then(({ gps, errorMessage }) => {
+      if (gps) {
+        setLat(gps.lat);
+        setLng(gps.lng);
+        setGpsStatus(gps.label);
+      } else {
+        setGpsStatus(errorMessage || 'Location permission denied or unavailable.');
+      }
+    });
+  }, [user]);
 
   const search = useCallback(
     async (signal?: AbortSignal) => {

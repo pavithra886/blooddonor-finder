@@ -22,6 +22,8 @@ import com.example.blooddonorfinder3.ui.theme.*
 @Composable
 fun DonationHistoryScreen(
     history: List<DonationRecord>,
+    donationStats: com.example.blooddonorfinder3.data.remote.dto.DonationListResponse? = null,
+    feedbackStats: com.example.blooddonorfinder3.data.remote.dto.DonorFeedbackStatsDto? = null,
     onAddRecordClick: () -> Unit,
     onBackClick: () -> Unit,
     onNavigateBottom: (String) -> Unit
@@ -97,11 +99,81 @@ fun DonationHistoryScreen(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
+                    val lastDonText = donationStats?.lastDonation ?: "No previous donation recorded"
+                    val timeSinceText = donationStats?.timeSinceLastDonation ?: "New Donor"
                     Text(
-                        text = "Thank you for showing up for your community.",
-                        fontSize = 13.sp,
-                        color = NeutralMedium
+                        text = "Last Donation: $lastDonText  •  $timeSinceText",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = NeutralDark
                     )
+                    if (!donationStats?.firstDonation.isNullOrBlank()) {
+                        Text(
+                            text = "First Recorded Donation: ${donationStats?.firstDonation}",
+                            fontSize = 12.sp,
+                            color = NeutralMedium,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Feedback Summary Card
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = SurfaceCard,
+                border = androidx.compose.foundation.BorderStroke(1.dp, BorderLight),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Recipient Feedback",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = NeutralDark
+                    )
+                    if (feedbackStats == null || feedbackStats.totalFeedbackCount == 0) {
+                        Text("No feedback yet", fontSize = 13.sp, color = NeutralMedium)
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(shape = RoundedCornerShape(8.dp), color = GreenSuccessLight) {
+                                Text(
+                                    text = "Positive: ${feedbackStats.positivePercentage}%",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = GreenSuccess,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            Surface(shape = RoundedCornerShape(8.dp), color = BloodRedLight) {
+                                Text(
+                                    text = "Negative: ${feedbackStats.negativePercentage}%",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = BloodRedPrimary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFFEF3C7)) {
+                                Text(
+                                    text = "${feedbackStats.averageRating}★ Avg",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF92400E),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        feedbackStats.recentComments.take(3).forEach { fb ->
+                            Text(
+                                text = "${fb.recipientName} (${fb.sentiment}, ${fb.rating}★): ${fb.comment}",
+                                fontSize = 12.sp,
+                                color = NeutralDark
+                            )
+                        }
+                    }
                 }
             }
 

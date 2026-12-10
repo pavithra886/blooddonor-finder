@@ -13,6 +13,8 @@ export interface UserProfileDto {
   is_available: boolean | number | string;
   last_donation_date?: string | null;
   avatar_url?: string | null;
+  lat?: number | null;
+  lng?: number | null;
 }
 
 export interface UpdateProfileRequest {

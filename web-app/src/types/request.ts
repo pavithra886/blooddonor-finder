@@ -16,8 +16,21 @@ export interface BloodRequestDto {
   createdAt: string;
   contactPhone: string;
   selectedDonorId?: number | null;
+  acceptedDonorId?: number | null;
+  recipientId?: number | null;
   acceptedDonorName?: string | null;
   acceptedDonorPhone?: string | null;
+  donorArrivedAt?: string | null;
+  donationCompletedAt?: string | null;
+  recipientConfirmedAt?: string | null;
+  disputedAt?: string | null;
+  disputeReason?: string | null;
+  donationId?: number | null;
+  donationCode?: string | null;
+  hasFeedback?: boolean;
+  feedbackRating?: number | null;
+  feedbackSentiment?: 'POSITIVE' | 'NEGATIVE' | 'NEUTRAL' | string | null;
+  feedbackComment?: string | null;
   request_type?: string | null;
   patient_name?: string | null;
 }

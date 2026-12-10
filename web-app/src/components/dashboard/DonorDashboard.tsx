@@ -3,18 +3,22 @@ import { Link } from 'react-router-dom';
 import {
   Activity,
   Bot,
+  CheckCircle2,
   ClipboardCheck,
   Droplets,
   History,
+  MapPin,
   Power,
   Radar,
   ShieldCheck,
+  Star,
 } from 'lucide-react';
-import { notificationService, requestService, userService } from '../../api';
+import { featureService, notificationService, requestService, userService } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import type {
   BloodRequestDto,
   DonorDashboardDto,
+  DonorFeedbackStatsDto,
   NotificationItemDto,
   UserProfileDto,
 } from '../../types';
@@ -35,6 +39,8 @@ export function DonorDashboard({ user }: { user: UserProfileDto }) {
   const [requests, setRequests] = useState<BloodRequestDto[]>([]);
   const [notifications, setNotifications] = useState<NotificationItemDto[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [feedbackStats, setFeedbackStats] = useState<DonorFeedbackStatsDto | null>(null);
+  const [actionReqId, setActionReqId] = useState<string | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isTogglingAvail, setIsTogglingAvail] = useState(false);
@@ -48,11 +54,16 @@ export function DonorDashboard({ user }: { user: UserProfileDto }) {
     setRequestsError(null);
     setNotifError(null);
 
-    const [dashRes, reqRes, notifRes] = await Promise.allSettled([
+    const [dashRes, reqRes, notifRes, fbRes] = await Promise.allSettled([
       userService.getDonorDashboard(),
       requestService.getRequests(),
       notificationService.getNotifications(),
+      featureService.getMyFeedback(),
     ]);
+
+    if (fbRes.status === 'fulfilled') {
+      setFeedbackStats(fbRes.value);
+    }
 
     if (dashRes.status === 'fulfilled') {
       setDashboard(dashRes.value);
@@ -109,6 +120,32 @@ export function DonorDashboard({ user }: { user: UserProfileDto }) {
       showToast(msg, 'error');
     } finally {
       setIsTogglingAvail(false);
+    }
+  };
+
+  const handleDonorReached = async (reqId: string) => {
+    setActionReqId(reqId);
+    try {
+      await requestService.donorReached(reqId);
+      showToast('Marked as Donor Reached. Recipient notified.', 'success');
+      await loadDashboard();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to mark arrival.', 'error');
+    } finally {
+      setActionReqId(null);
+    }
+  };
+
+  const handleDonorComplete = async (reqId: string) => {
+    setActionReqId(reqId);
+    try {
+      await requestService.donorComplete(reqId);
+      showToast('Donation marked complete. Awaiting recipient confirmation.', 'success');
+      await loadDashboard();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to complete donation.', 'error');
+    } finally {
+      setActionReqId(null);
     }
   };
 
@@ -246,32 +283,125 @@ export function DonorDashboard({ user }: { user: UserProfileDto }) {
             />
           ) : (
             <div className="space-y-3">
-              {requests.slice(0, 4).map((req) => (
-                <div
-                  key={req.id}
-                  className="rounded-xl border border-slate-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-[#FFEBEE] text-[#D32F2F]">
-                        {req.bloodGroup}
+              {requests.slice(0, 4).map((req) => {
+                const st = req.status.toUpperCase();
+                const isMine =
+                  req.acceptedDonorId === user.id || req.selectedDonorId === user.id;
+                const canArrive =
+                  isMine &&
+                  ['ACCEPTED', 'DONOR_SELECTED', 'TRAVELLING', 'REACHED_HOSPITAL'].includes(st);
+                const canComplete =
+                  isMine && ['DONOR_REACHED', 'SCREENING'].includes(st);
+
+                return (
+                  <div
+                    key={req.id}
+                    className="rounded-xl border border-slate-200 p-3.5 space-y-2.5"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-[#FFEBEE] text-[#D32F2F]">
+                            {req.bloodGroup}
+                          </span>
+                          <p className="text-sm font-bold text-slate-900 truncate">{req.hospitalName}</p>
+                        </div>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Recipient: {req.recipientName} · {req.units} unit(s) · {req.urgency}
+                        </p>
+                      </div>
+                      <span className="self-start sm:self-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 shrink-0">
+                        {req.status === 'DONOR_REACHED'
+                          ? 'Donor Reached'
+                          : req.status === 'AWAITING_RECIPIENT_CONFIRMATION'
+                            ? 'Awaiting Recipient Confirmation'
+                            : req.status}
                       </span>
-                      <p className="text-sm font-bold text-slate-900 truncate">{req.hospitalName}</p>
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Recipient: {req.recipientName} · {req.units} unit(s) · {req.urgency}
-                    </p>
+
+                    {(canArrive || canComplete) && (
+                      <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+                        {canArrive && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            isLoading={actionReqId === req.id}
+                            leftIcon={<MapPin className="w-3.5 h-3.5" />}
+                            onClick={() => void handleDonorReached(req.id)}
+                          >
+                            Reached Destination
+                          </Button>
+                        )}
+                        {canComplete && (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            isLoading={actionReqId === req.id}
+                            leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
+                            onClick={() => void handleDonorComplete(req.id)}
+                          >
+                            Blood Donated / Complete Donation
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <span className="self-start sm:self-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 shrink-0">
-                    {req.status}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </SectionCard>
 
         <div className="space-y-6">
+          <SectionCard
+            title="Recipient Feedback"
+            subtitle="Verified donation sentiment & rating"
+            action={
+              <Link to="/donations">
+                <Button variant="ghost" size="sm">
+                  History
+                </Button>
+              </Link>
+            }
+          >
+            {!feedbackStats || feedbackStats.totalFeedbackCount === 0 ? (
+              <p className="text-sm text-slate-500">No feedback yet</p>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+                  <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">
+                    Positive: {feedbackStats.positivePercentage}%
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full bg-rose-50 text-[#D32F2F]">
+                    Negative: {feedbackStats.negativePercentage}%
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-800">
+                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                    {feedbackStats.averageRating} ({feedbackStats.totalClassifiedCount} classified)
+                  </span>
+                </div>
+                {feedbackStats.recentComments.slice(0, 2).map((fb) => (
+                  <div key={fb.id} className="rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-800">{fb.recipientName}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full font-bold ${
+                          fb.sentiment === 'POSITIVE'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : fb.sentiment === 'NEGATIVE'
+                              ? 'bg-rose-50 text-[#D32F2F]'
+                              : 'bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {fb.sentiment} · {fb.rating}★
+                      </span>
+                    </div>
+                    {fb.comment && <p className="mt-1 text-slate-600">{fb.comment}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </SectionCard>
           <ProfileSummaryCard user={user} />
           <NotificationsSection
             notifications={notifications}

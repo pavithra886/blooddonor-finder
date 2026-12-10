@@ -204,12 +204,34 @@ class RequestController {
         }
 
         $body = Validator::getJsonBody();
-        $action = strtolower($body['action'] ?? 'accept'); // 'accept' or 'decline'
+        $action = strtolower(trim($body['action'] ?? 'accept')); // 'accept' or 'decline'/'reject'
+        if ($action === 'reject') {
+            $action = 'decline';
+        }
+        if (!in_array($action, ['accept', 'decline'], true)) {
+            Response::error('Invalid action. Use accept or decline.', 422);
+        }
 
-        $this->model->respondToRequest((int)$req['numericId'], (int)$auth['id'], $action);
+        $donorId = (int)$auth['id'];
+        if ((int)$req['recipientId'] === $donorId) {
+            Response::error('You cannot accept or decline your own blood request.', 403);
+        }
+
+        if (!empty($req['selectedDonorId']) && (int)$req['selectedDonorId'] !== $donorId) {
+            Response::error('Only the intended donor for this request can respond.', 403);
+        }
+
+        if (strtoupper((string)$req['status']) !== 'PENDING') {
+            Response::error('This request is no longer pending (current status: ' . $req['status'] . ').', 422);
+        }
+
+        $ok = $this->model->respondToRequest((int)$req['numericId'], $donorId, $action);
+        if (!$ok) {
+            Response::error('Unable to update request. It may have already been accepted or cancelled.', 409);
+        }
         $updated = $this->model->findById((int)$req['numericId']);
 
-        Response::success($action === 'accept' ? 'Request accepted! Hospital notified.' : 'Request declined.', $updated);
+        Response::success($action === 'accept' ? 'Request accepted! Recipient notified.' : 'Request declined.', $updated);
     }
 
     /**
@@ -359,6 +381,73 @@ class RequestController {
         Response::success('Transit status updated', [
             'status' => $status
         ]);
+    }
+
+    /**
+     * POST /requests/{id}/donor-reached
+     */
+    public function donorReached(array $params): void {
+        $auth = AuthMiddleware::authenticate();
+        $idOrCode = $params['id'] ?? '';
+        $req = is_numeric($idOrCode) ? $this->model->findById((int)$idOrCode) : $this->model->findByCode($idOrCode);
+        if (!$req) {
+            Response::notFound('Blood request not found');
+        }
+
+        $res = $this->model->markDonorReached((int)$req['numericId'], (int)$auth['id']);
+        if (!$res['ok']) {
+            Response::error($res['message'], $res['code']);
+        }
+
+        Response::success('Donor arrival recorded. Recipient notified.', $res['request']);
+    }
+
+    /**
+     * POST /requests/{id}/donor-complete
+     */
+    public function donorComplete(array $params): void {
+        $auth = AuthMiddleware::authenticate();
+        $idOrCode = $params['id'] ?? '';
+        $req = is_numeric($idOrCode) ? $this->model->findById((int)$idOrCode) : $this->model->findByCode($idOrCode);
+        if (!$req) {
+            Response::notFound('Blood request not found');
+        }
+
+        $res = $this->model->markDonorCompleted((int)$req['numericId'], (int)$auth['id']);
+        if (!$res['ok']) {
+            Response::error($res['message'], $res['code']);
+        }
+
+        Response::success('Donation marked complete. Awaiting recipient confirmation.', $res['request']);
+    }
+
+    /**
+     * POST /requests/{id}/recipient-confirm
+     */
+    public function recipientConfirm(array $params): void {
+        $auth = AuthMiddleware::authenticate();
+        $idOrCode = $params['id'] ?? '';
+        $req = is_numeric($idOrCode) ? $this->model->findById((int)$idOrCode) : $this->model->findByCode($idOrCode);
+        if (!$req) {
+            Response::notFound('Blood request not found');
+        }
+
+        $body = Validator::getJsonBody();
+        $action = strtolower(trim((string)($body['action'] ?? 'confirm')));
+        if (!in_array($action, ['confirm', 'dispute'], true)) {
+            Response::error('Invalid confirmation action. Expected confirm or dispute.', 422);
+        }
+        $reason = isset($body['reason']) ? trim((string)$body['reason']) : null;
+
+        $res = $this->model->recipientConfirmDonation((int)$req['numericId'], (int)$auth['id'], $action, $reason);
+        if (!$res['ok']) {
+            Response::error($res['message'], $res['code']);
+        }
+
+        $msg = $action === 'confirm'
+            ? 'Donation confirmed and verified successfully.'
+            : 'Donation completion disputed. Record remains unverified.';
+        Response::success($msg, $res);
     }
 
     /**

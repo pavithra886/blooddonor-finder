@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { RefreshCw, Save } from 'lucide-react';
+import { LocateFixed, RefreshCw, Save } from 'lucide-react';
 import { donorService, userService } from '../api';
 import { Button, Card, ErrorAlert, Input, SectionCard, Select, useToast } from '../components/ui';
 import { PageHeader } from '../components/ui/PageHeader';
 import { useAuth } from '../context/AuthContext';
 import type { DonorAlertSettingsDto, UserRole } from '../types';
+import { acquireRealGps } from '../utils/geolocation';
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
@@ -24,6 +25,8 @@ export function SettingsPage() {
   const isDonor = (user?.current_role || 'Recipient').toLowerCase() === 'donor';
   const [alertSettings, setAlertSettings] = useState<DonorAlertSettingsDto | null>(null);
   const [isSavingAlerts, setIsSavingAlerts] = useState(false);
+  const [isUpdatingLocation, setIsUpdatingLocation] = useState(false);
+  const [gpsStatus, setGpsStatus] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -112,6 +115,35 @@ export function SettingsPage() {
     }
   };
 
+  const handleEnableLocation = async () => {
+    if (isUpdatingLocation) return;
+    setIsUpdatingLocation(true);
+    setGpsStatus('Acquiring GPS...');
+    try {
+      const { gps, errorMessage } = await acquireRealGps(null);
+      if (!gps) {
+        const msg = errorMessage || 'Unable to acquire browser GPS.';
+        setGpsStatus(msg);
+        showToast(msg, 'error');
+        return;
+      }
+      await userService.updateLocation({
+        lat: gps.lat,
+        lng: gps.lng,
+        timestamp: Date.now(),
+      });
+      await refreshProfile();
+      setGpsStatus(gps.label);
+      showToast('Location enabled and synced to your profile.', 'success');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to save location.';
+      setGpsStatus(msg);
+      showToast(msg, 'error');
+    } finally {
+      setIsUpdatingLocation(false);
+    }
+  };
+
   return (
     <div className="max-w-3xl space-y-6">
       <PageHeader
@@ -189,6 +221,34 @@ export function SettingsPage() {
             onClick={() => void handleRoleSwitch()}
           >
             Switch to {nextRole}
+          </Button>
+        </div>
+      </SectionCard>
+
+      <SectionCard
+        title="Location & GPS"
+        subtitle="Enable browser GPS to sync your real coordinates via PUT /me/location"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1 text-sm">
+            <p className="font-semibold text-slate-800">
+              {user?.lat && user?.lng
+                ? `Saved GPS: ${Number(user.lat).toFixed(4)}, ${Number(user.lng).toFixed(4)}`
+                : 'Location not enabled yet'}
+            </p>
+            <p className="text-xs text-slate-500">
+              {gpsStatus ||
+                'Used for accurate distance calculations, donor discovery, and nearby emergency alerts.'}
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            isLoading={isUpdatingLocation}
+            leftIcon={<LocateFixed className="w-4 h-4 text-[#D32F2F]" />}
+            onClick={() => void handleEnableLocation()}
+          >
+            {user?.lat && user?.lng ? 'Update Location' : 'Enable Location'}
           </Button>
         </div>
       </SectionCard>

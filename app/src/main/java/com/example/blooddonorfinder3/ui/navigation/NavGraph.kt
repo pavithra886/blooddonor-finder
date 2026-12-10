@@ -545,6 +545,7 @@ fun AppNavGraph(
                 val normalReqs by viewModel.donorNormalRequests.collectAsState()
                 val userAge by viewModel.userAge.collectAsState()
                 val userGender by viewModel.userGender.collectAsState()
+                val myFeedbackStats by viewModel.myFeedbackStats.collectAsState()
                 val ctx = androidx.compose.ui.platform.LocalContext.current
 
                 LaunchedEffect(Unit) {
@@ -580,6 +581,13 @@ fun AppNavGraph(
                     onRejectRequest = { req ->
                         // Rejected/dismissed
                     },
+                    onDonorReached = { req ->
+                        viewModel.donorReached(req.id)
+                    },
+                    onDonorComplete = { req ->
+                        viewModel.donorComplete(req.id)
+                    },
+                    feedbackStats = myFeedbackStats,
                     onSwitchRoleClick = {
                         viewModel.switchRole("Recipient", onSuccess = {
                             navController.navigate(ScreenRoutes.RECIPIENT_DASHBOARD) {
@@ -667,8 +675,12 @@ fun AppNavGraph(
 
         // 29 Donation History
         composable(ScreenRoutes.DONATION_HISTORY) {
+            val donationStats by viewModel.donationStats.collectAsState()
+            val myFeedbackStats by viewModel.myFeedbackStats.collectAsState()
             DonationHistoryScreen(
                 history = viewModel.donationHistory,
+                donationStats = donationStats,
+                feedbackStats = myFeedbackStats,
                 onAddRecordClick = { navController.popBackStack() },
                 onBackClick = { navController.popBackStack() },
                 onNavigateBottom = { route -> navController.navigate(route) }

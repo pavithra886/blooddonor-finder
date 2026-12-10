@@ -76,10 +76,15 @@ class BloodRequestModel {
         $stmt = $this->db->prepare('
             SELECT r.*, u.full_name as recipient_name, u.phone as recipient_phone,
                    d.full_name as accepted_donor_name, d.phone as accepted_donor_phone,
+                   dn.id as donation_id, dn.donation_code,
+                   df.id as feedback_id, df.rating as feedback_rating,
+                   df.sentiment as feedback_sentiment, df.comment as feedback_comment,
                    (SELECT COUNT(*) FROM request_donor_matches m WHERE m.request_id = r.id AND m.notified = 1) as notified_count
             FROM blood_requests r
             INNER JOIN users u ON u.id = r.recipient_id
-            LEFT JOIN users d ON d.id = r.accepted_donor_id
+            LEFT JOIN users d ON d.id = COALESCE(r.selected_donor_id, r.accepted_donor_id)
+            LEFT JOIN donations dn ON dn.request_id = r.id AND dn.verification_status = "VERIFIED"
+            LEFT JOIN donor_feedback df ON df.donation_id = dn.id
             WHERE r.id = :id
             LIMIT 1
         ');
@@ -100,10 +105,15 @@ class BloodRequestModel {
         $sql = "
             SELECT r.*, u.full_name as recipient_name, u.phone as recipient_phone,
                    d.full_name as accepted_donor_name, d.phone as accepted_donor_phone,
+                   dn.id as donation_id, dn.donation_code,
+                   df.id as feedback_id, df.rating as feedback_rating,
+                   df.sentiment as feedback_sentiment, df.comment as feedback_comment,
                    (SELECT COUNT(*) FROM request_donor_matches m WHERE m.request_id = r.id AND m.notified = 1) as notified_count
             FROM blood_requests r
             INNER JOIN users u ON u.id = r.recipient_id
             LEFT JOIN users d ON d.id = COALESCE(r.selected_donor_id, r.accepted_donor_id)
+            LEFT JOIN donations dn ON dn.request_id = r.id AND dn.verification_status = 'VERIFIED'
+            LEFT JOIN donor_feedback df ON df.donation_id = dn.id
             WHERE COALESCE(u.is_demo, 0) = 0
         ";
 
@@ -262,18 +272,245 @@ class BloodRequestModel {
         $stmt = $this->db->prepare("
             SELECT r.*, u.full_name as recipient_name, u.phone as recipient_phone,
                    d.full_name as accepted_donor_name, d.phone as accepted_donor_phone,
+                   dn.id as donation_id, dn.donation_code,
+                   df.id as feedback_id, df.rating as feedback_rating,
+                   df.sentiment as feedback_sentiment, df.comment as feedback_comment,
                    (SELECT COUNT(*) FROM request_donor_matches m WHERE m.request_id = r.id AND m.notified = 1) as notified_count
             FROM blood_requests r
             INNER JOIN users u ON u.id = r.recipient_id
             LEFT JOIN users d ON d.id = COALESCE(r.selected_donor_id, r.accepted_donor_id)
+            LEFT JOIN donations dn ON dn.request_id = r.id AND dn.verification_status = 'VERIFIED'
+            LEFT JOIN donor_feedback df ON df.donation_id = dn.id
             WHERE (r.recipient_id = :uid1 OR r.accepted_donor_id = :uid2 OR r.selected_donor_id = :uid3)
-              AND r.status IN ('PENDING', 'MATCHED', 'DONOR_SELECTED', 'TRAVELLING', 'REACHED_HOSPITAL', 'SCREENING', 'ACCEPTED')
+              AND r.status IN ('PENDING', 'MATCHED', 'DONOR_SELECTED', 'TRAVELLING', 'REACHED_HOSPITAL', 'DONOR_REACHED', 'SCREENING', 'AWAITING_RECIPIENT_CONFIRMATION', 'ACCEPTED')
             ORDER BY r.created_at DESC
             LIMIT 1
         ");
         $stmt->execute(['uid1' => $userId, 'uid2' => $userId, 'uid3' => $userId]);
         $row = $stmt->fetch();
         return $row ? $this->formatRow($row) : null;
+    }
+
+    /**
+     * Explicit donor arrival ("Reached Destination")
+     */
+    public function markDonorReached(int $requestId, int $donorId): array {
+        $stmt = $this->db->prepare('SELECT * FROM blood_requests WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $requestId]);
+        $req = $stmt->fetch();
+        if (!$req) {
+            return ['ok' => false, 'code' => 404, 'message' => 'Blood request not found'];
+        }
+
+        $assignedDonorId = (int)($req['accepted_donor_id'] ?: $req['selected_donor_id'] ?: 0);
+        if ($assignedDonorId !== $donorId) {
+            return ['ok' => false, 'code' => 403, 'message' => 'Only the donor who accepted this request can mark arrival.'];
+        }
+
+        $allowed = ['ACCEPTED', 'DONOR_SELECTED', 'TRAVELLING', 'REACHED_HOSPITAL'];
+        if (!in_array(strtoupper((string)$req['status']), $allowed, true)) {
+            return ['ok' => false, 'code' => 422, 'message' => 'Request is not in an active accepted state for arrival.'];
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $this->db->prepare('
+                UPDATE blood_requests
+                SET status = "DONOR_REACHED",
+                    donor_arrived_at = NOW(),
+                    updated_at = NOW()
+                WHERE id = :id
+            ')->execute(['id' => $requestId]);
+
+            $this->db->prepare('
+                UPDATE request_donor_matches
+                SET transit_status = "REACHED_HOSPITAL"
+                WHERE request_id = :rid AND donor_id = :did
+            ')->execute(['rid' => $requestId, 'did' => $donorId]);
+
+            $this->db->prepare('
+                INSERT INTO request_timeline (request_id, stage, title, description, actor_id, created_at)
+                VALUES (:rid, "DONOR_REACHED", "Donor Reached", "Donor confirmed arrival at the recipient destination.", :actor_id, NOW())
+            ')->execute(['rid' => $requestId, 'actor_id' => $donorId]);
+
+            $notifCode = 'ntf_' . substr(md5($requestId . '_arrived_' . time()), 0, 8);
+            $this->db->prepare('
+                INSERT INTO notifications (notification_code, user_id, title, message, icon_type, action_route, request_id, is_read, created_at)
+                VALUES (:code, :uid, "Donor Reached Destination", :msg, "location", "/requests", :rid, 0, NOW())
+            ')->execute([
+                'code' => $notifCode,
+                'uid' => (int)$req['recipient_id'],
+                'msg' => "Your donor has arrived at {$req['hospital_name']} for request {$req['request_code']}.",
+                'rid' => $requestId
+            ]);
+
+            $this->db->commit();
+            return ['ok' => true, 'request' => $this->findById($requestId)];
+        } catch (Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Donor marks blood donated ("Blood Donated / Complete Donation") -> Awaiting Recipient Confirmation
+     */
+    public function markDonorCompleted(int $requestId, int $donorId): array {
+        $stmt = $this->db->prepare('SELECT * FROM blood_requests WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $requestId]);
+        $req = $stmt->fetch();
+        if (!$req) {
+            return ['ok' => false, 'code' => 404, 'message' => 'Blood request not found'];
+        }
+
+        $assignedDonorId = (int)($req['accepted_donor_id'] ?: $req['selected_donor_id'] ?: 0);
+        if ($assignedDonorId !== $donorId) {
+            return ['ok' => false, 'code' => 403, 'message' => 'Only the donor who accepted this request can mark donation as completed.'];
+        }
+
+        $allowed = ['DONOR_REACHED', 'REACHED_HOSPITAL', 'SCREENING'];
+        if (!in_array(strtoupper((string)$req['status']), $allowed, true)) {
+            return ['ok' => false, 'code' => 422, 'message' => 'Please mark Reached Destination before completing the donation.'];
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $this->db->prepare('
+                UPDATE blood_requests
+                SET status = "AWAITING_RECIPIENT_CONFIRMATION",
+                    donation_completed_at = NOW(),
+                    updated_at = NOW()
+                WHERE id = :id
+            ')->execute(['id' => $requestId]);
+
+            $this->db->prepare('
+                INSERT INTO request_timeline (request_id, stage, title, description, actor_id, created_at)
+                VALUES (:rid, "AWAITING_RECIPIENT_CONFIRMATION", "Awaiting Recipient Confirmation", "Donor marked blood as donated. Waiting for recipient confirmation.", :actor_id, NOW())
+            ')->execute(['rid' => $requestId, 'actor_id' => $donorId]);
+
+            $notifCode = 'ntf_' . substr(md5($requestId . '_donated_' . time()), 0, 8);
+            $this->db->prepare('
+                INSERT INTO notifications (notification_code, user_id, title, message, icon_type, action_route, request_id, is_read, created_at)
+                VALUES (:code, :uid, "Confirm Blood Donation", :msg, "check", "/requests", :rid, 0, NOW())
+            ')->execute([
+                'code' => $notifCode,
+                'uid' => (int)$req['recipient_id'],
+                'msg' => "Donor marked request {$req['request_code']} as donated. Please confirm completion.",
+                'rid' => $requestId
+            ]);
+
+            $this->db->commit();
+            return ['ok' => true, 'request' => $this->findById($requestId)];
+        } catch (Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+    }
+
+    /**
+     * Recipient confirms or disputes completion
+     */
+    public function recipientConfirmDonation(int $requestId, int $recipientId, string $action, ?string $reason = null): array {
+        $stmt = $this->db->prepare('SELECT * FROM blood_requests WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $requestId]);
+        $req = $stmt->fetch();
+        if (!$req) {
+            return ['ok' => false, 'code' => 404, 'message' => 'Blood request not found'];
+        }
+        if ((int)$req['recipient_id'] !== $recipientId) {
+            return ['ok' => false, 'code' => 403, 'message' => 'Only the recipient who created this request can confirm completion.'];
+        }
+        if (strtoupper((string)$req['status']) !== 'AWAITING_RECIPIENT_CONFIRMATION') {
+            return ['ok' => false, 'code' => 422, 'message' => 'This request is not awaiting recipient confirmation.'];
+        }
+
+        $donorId = (int)($req['accepted_donor_id'] ?: $req['selected_donor_id'] ?: 0);
+        if ($donorId <= 0) {
+            return ['ok' => false, 'code' => 422, 'message' => 'No accepted donor associated with this request.'];
+        }
+
+        $this->db->beginTransaction();
+        try {
+            if ($action === 'dispute') {
+                $cleanReason = trim((string)($reason ?? 'Recipient disputed donation completion.'));
+                $this->db->prepare('
+                    UPDATE blood_requests
+                    SET status = "DONOR_REACHED",
+                        disputed_at = NOW(),
+                        dispute_reason = :reason,
+                        updated_at = NOW()
+                    WHERE id = :id
+                ')->execute(['reason' => $cleanReason, 'id' => $requestId]);
+
+                $this->db->prepare('
+                    INSERT INTO request_timeline (request_id, stage, title, description, actor_id, created_at)
+                    VALUES (:rid, "DONATION_DISPUTED", "Completion Disputed", :desc, :actor_id, NOW())
+                ')->execute(['rid' => $requestId, 'desc' => $cleanReason, 'actor_id' => $recipientId]);
+
+                $notifCode = 'ntf_' . substr(md5($requestId . '_disputed_' . time()), 0, 8);
+                $this->db->prepare('
+                    INSERT INTO notifications (notification_code, user_id, title, message, icon_type, action_route, request_id, is_read, created_at)
+                    VALUES (:code, :uid, "Donation Confirmation Disputed", :msg, "alert", "/requests", :rid, 0, NOW())
+                ')->execute([
+                    'code' => $notifCode,
+                    'uid' => $donorId,
+                    'msg' => "Recipient could not confirm donation for {$req['request_code']}: {$cleanReason}",
+                    'rid' => $requestId
+                ]);
+
+                $this->db->commit();
+                return ['ok' => true, 'verified' => false, 'request' => $this->findById($requestId)];
+            }
+
+            $this->db->prepare('
+                UPDATE blood_requests
+                SET status = "FULFILLED",
+                    units_fulfilled = units_needed,
+                    recipient_confirmed_at = NOW(),
+                    updated_at = NOW()
+                WHERE id = :id
+            ')->execute(['id' => $requestId]);
+
+            $this->db->prepare('
+                UPDATE request_donor_matches
+                SET transit_status = "COMPLETED"
+                WHERE request_id = :rid AND donor_id = :did
+            ')->execute(['rid' => $requestId, 'did' => $donorId]);
+
+            require_once __DIR__ . '/Donation.php';
+            $donationModel = new Donation();
+            $donation = $donationModel->createFromFulfilledRequest(
+                $requestId,
+                $donorId,
+                $recipientId,
+                (string)$req['hospital_name'],
+                (string)$req['blood_group'],
+                (int)$req['units_needed'],
+                $recipientId
+            );
+
+            $this->db->prepare('
+                INSERT INTO request_timeline (request_id, stage, title, description, actor_id, created_at)
+                VALUES (:rid, "COMPLETED_VERIFIED", "Completed and Verified", "Recipient confirmed blood donation. Verified donation record added to donor history.", :actor_id, NOW())
+            ')->execute(['rid' => $requestId, 'actor_id' => $recipientId]);
+
+            $notifCode = 'ntf_' . substr(md5($requestId . '_verified_' . time()), 0, 8);
+            $this->db->prepare('
+                INSERT INTO notifications (notification_code, user_id, title, message, icon_type, action_route, request_id, is_read, created_at)
+                VALUES (:code, :uid, "Donation Completed and Verified", :msg, "check", "/donations", :rid, 0, NOW())
+            ')->execute([
+                'code' => $notifCode,
+                'uid' => $donorId,
+                'msg' => "Your blood donation for {$req['request_code']} was confirmed and verified.",
+                'rid' => $requestId
+            ]);
+
+            $this->db->commit();
+            return ['ok' => true, 'verified' => true, 'donation' => $donation, 'request' => $this->findById($requestId)];
+        } catch (Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
     }
 
     public function respondToRequest(int $requestId, int $donorId, string $action): bool {
@@ -297,6 +534,33 @@ class BloodRequestModel {
                 INSERT INTO request_timeline (request_id, stage, title, description, actor_id, created_at)
                 VALUES (:rid, "ACCEPTED", "Donor Accepted", "A verified donor accepted this request.", :actor_id, NOW())
             ')->execute(['rid' => $requestId, 'actor_id' => $donorId]);
+
+            // Notify the recipient that the donor accepted
+            if ($ok) {
+                $infoStmt = $this->db->prepare('
+                    SELECT r.recipient_id, r.request_code, r.blood_group, u.full_name as donor_name
+                    FROM blood_requests r
+                    LEFT JOIN users u ON u.id = :did
+                    WHERE r.id = :rid
+                    LIMIT 1
+                ');
+                $infoStmt->execute(['did' => $donorId, 'rid' => $requestId]);
+                $info = $infoStmt->fetch();
+                if ($info && !empty($info['recipient_id'])) {
+                    $donorName = $info['donor_name'] ?: 'A verified donor';
+                    $reqCode = $info['request_code'] ?: ('REQ-' . $requestId);
+                    $bg = $info['blood_group'] ?: '';
+                    $this->db->prepare('
+                        INSERT INTO notifications (user_id, title, body, type, is_read, reference_id, created_at)
+                        VALUES (:uid, :title, :body, "REQUEST_UPDATE", 0, :ref, NOW())
+                    ')->execute([
+                        'uid' => (int)$info['recipient_id'],
+                        'title' => 'Donor Accepted Your Request',
+                        'body' => "{$donorName} accepted your {$bg} blood request ({$reqCode}).",
+                        'ref' => $requestId
+                    ]);
+                }
+            }
 
             return $ok;
         } else {
@@ -650,8 +914,21 @@ class BloodRequestModel {
             'createdAt' => date('H:i', strtotime($row['created_at'])),
             'contactPhone' => $row['contact_phone'],
             'selectedDonorId' => isset($row['selected_donor_id']) ? (int)$row['selected_donor_id'] : null,
+            'acceptedDonorId' => isset($row['accepted_donor_id']) ? (int)$row['accepted_donor_id'] : null,
+            'recipientId' => isset($row['recipient_id']) ? (int)$row['recipient_id'] : null,
             'acceptedDonorName' => $row['accepted_donor_name'] ?? null,
-            'acceptedDonorPhone' => $row['accepted_donor_phone'] ?? null
+            'acceptedDonorPhone' => $row['accepted_donor_phone'] ?? null,
+            'donorArrivedAt' => $row['donor_arrived_at'] ?? null,
+            'donationCompletedAt' => $row['donation_completed_at'] ?? null,
+            'recipientConfirmedAt' => $row['recipient_confirmed_at'] ?? null,
+            'disputedAt' => $row['disputed_at'] ?? null,
+            'disputeReason' => $row['dispute_reason'] ?? null,
+            'donationId' => isset($row['donation_id']) ? (int)$row['donation_id'] : null,
+            'donationCode' => $row['donation_code'] ?? null,
+            'hasFeedback' => !empty($row['feedback_id']),
+            'feedbackRating' => isset($row['feedback_rating']) ? (int)$row['feedback_rating'] : null,
+            'feedbackSentiment' => $row['feedback_sentiment'] ?? null,
+            'feedbackComment' => $row['feedback_comment'] ?? null
         ];
     }
 }

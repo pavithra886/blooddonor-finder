@@ -34,6 +34,7 @@ require_once __DIR__ . '/../controllers/HomeController.php';
 require_once __DIR__ . '/../controllers/NotificationController.php';
 require_once __DIR__ . '/../controllers/BloodBankController.php';
 require_once __DIR__ . '/../controllers/DonationController.php';
+require_once __DIR__ . '/../controllers/FeedbackController.php';
 require_once __DIR__ . '/../controllers/AreaController.php';
 require_once __DIR__ . '/../controllers/CompatibilityController.php';
 require_once __DIR__ . '/../controllers/GeofenceController.php';
@@ -112,6 +113,9 @@ $router->post('/requests/{id}/respond', [RequestController::class, 'respond']);
 $router->get('/requests/{id}/timeline', [RequestController::class, 'getTimeline']);
 $router->post('/requests/{id}/cancel', [RequestController::class, 'cancel']);
 $router->post('/requests/{id}/fulfill', [RequestController::class, 'fulfill']);
+$router->post('/requests/{id}/donor-reached', [RequestController::class, 'donorReached']);
+$router->post('/requests/{id}/donor-complete', [RequestController::class, 'donorComplete']);
+$router->post('/requests/{id}/recipient-confirm', [RequestController::class, 'recipientConfirm']);
 $router->get('/requests/{id}/accepted-donor', [RequestController::class, 'getAcceptedDonor']);
 
 // ================= Dedicated Emergency Blood Request System =================
@@ -137,6 +141,8 @@ $router->post('/donors/nearby', [LocationController::class, 'searchNearby']);
 $router->post('/tracking/request', [TrackingController::class, 'requestTracking']);
 $router->post('/tracking/donor-location', [TrackingController::class, 'updateDonorLocation']);
 $router->get('/tracking/active', [TrackingController::class, 'getActiveSession']);
+$router->get('/tracking/request/{id}', [TrackingController::class, 'getRequestLiveTracking']);
+$router->post('/tracking/live-update', [TrackingController::class, 'updateRequestLiveInfo']);
 $router->get('/tracking/{id}', [TrackingController::class, 'getSession']);
 $router->post('/tracking/{id}/respond', [TrackingController::class, 'respondTracking']);
 $router->post('/tracking/{id}/stop', [TrackingController::class, 'stopTracking']);
@@ -148,6 +154,9 @@ $router->post('/me/geofence-event', [GeofenceController::class, 'handleGeofenceE
 // ================= 9. Donation History (Screen 29) =================
 $router->get('/me/donations', [DonationController::class, 'list']);
 $router->post('/me/donations', [DonationController::class, 'create']);
+$router->post('/donations/{id}/feedback', [FeedbackController::class, 'submit']);
+$router->get('/donors/{id}/feedback', [FeedbackController::class, 'getDonorFeedback']);
+$router->get('/me/feedback', [FeedbackController::class, 'getMyFeedback']);
 
 // ================= 10. Notifications (Screen 30) =================
 $router->get('/notifications', [NotificationController::class, 'list']);
